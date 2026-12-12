@@ -43,4 +43,16 @@ describe('calcularTotal', () => {
   it('corrige el error de coma flotante al redondear', () => {
     expect(calcularTotal([{ precio: 0.1, cantidad: 3 }])).toBe(0.3);
   });
+
+  it('redondea medios centavos hacia arriba', () => {
+    expect(calcularTotal([{ precio: 10.075, cantidad: 1 }])).toBe(10.08);
+    expect(calcularTotal([{ precio: 1.005, cantidad: 1 }])).toBe(1.01);
+  });
+
+  it('rechaza descuentos fuera del rango 0 a 1', () => {
+    expect(() => calcularTotal([{ precio: 100, cantidad: 1, descuento: -0.1 }]))
+      .toThrow('Descuento inválido');
+    expect(() => calcularTotal([{ precio: 100, cantidad: 1, descuento: 1.1 }]))
+      .toThrow('Descuento inválido');
+  });
 });
