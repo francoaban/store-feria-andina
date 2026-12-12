@@ -1,0 +1,89 @@
+import { useDispatch, useSelector } from 'react-redux';
+import { Precio } from '../catalogo/Precio';
+import type { Despacho } from '../store';
+import {
+  cantidadAumentada,
+  cantidadDisminuida,
+  carritoVaciado,
+  productoQuitado,
+  seleccionarCantidadArticulos,
+  seleccionarLineas,
+  seleccionarTotal,
+} from './carritoSlice';
+
+export function Carrito() {
+  const lineas = useSelector(seleccionarLineas);
+  const cantidadArticulos = useSelector(seleccionarCantidadArticulos);
+  const total = useSelector(seleccionarTotal);
+  const despachar = useDispatch<Despacho>();
+
+  return (
+    <aside id="carrito" className="carrito" aria-labelledby="titulo-carrito">
+      <h2 id="titulo-carrito" className="carrito__titulo">
+        Tu carrito
+      </h2>
+
+      {lineas.length === 0 ? (
+        <p className="carrito__vacio">El carrito está vacío. Sumá algo rico o abrigado.</p>
+      ) : (
+        <ul className="carrito__lineas">
+          {lineas.map((linea) => (
+            <li key={linea.productoId} className="linea-carrito">
+              <div className="linea-carrito__datos">
+                <span className="linea-carrito__nombre">{linea.nombre}</span>
+                <Precio valor={linea.precio * linea.cantidad} />
+              </div>
+              <div className="linea-carrito__controles">
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={`Quitar una unidad de ${linea.nombre}`}
+                  onClick={() => despachar(cantidadDisminuida(linea.productoId))}
+                >
+                  −
+                </button>
+                <span className="linea-carrito__cantidad" aria-label="Cantidad">
+                  {linea.cantidad}
+                </span>
+                <button
+                  type="button"
+                  className="boton-icono"
+                  aria-label={`Agregar una unidad de ${linea.nombre}`}
+                  onClick={() => despachar(cantidadAumentada(linea.productoId))}
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  className="boton-texto"
+                  onClick={() => despachar(productoQuitado(linea.productoId))}
+                >
+                  Quitar
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="carrito__resumen">
+        <span>
+          Total ({cantidadArticulos} {cantidadArticulos === 1 ? 'artículo' : 'artículos'})
+        </span>
+        <strong className="carrito__total" aria-live="polite">
+          <Precio valor={total} />
+        </strong>
+      </div>
+
+      {lineas.length > 0 && (
+        <button
+          type="button"
+          className="boton-texto carrito__vaciar"
+          onClick={() => despachar(carritoVaciado())}
+        >
+          Vaciar carrito
+        </button>
+      )}
+    </aside>
+  );
+}
