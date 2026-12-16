@@ -4,7 +4,7 @@ import { crearStore } from '../store';
 import { Carrito } from './Carrito';
 import { productoAgregado } from './carritoSlice';
 
-const olla = { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500 };
+const olla = { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500, stock: 5 };
 
 describe('Carrito', () => {
   it('muestra el mensaje de carrito vacío y total 0', () => {

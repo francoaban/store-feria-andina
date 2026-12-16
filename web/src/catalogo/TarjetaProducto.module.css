@@ -1,0 +1,43 @@
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  box-shadow: var(--sombra);
+}
+
+.nombre {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.precio {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 400;
+  color: var(--color-texto);
+}
+
+.precioDestacado {
+  font-weight: 700;
+  color: var(--color-terracota-oscuro);
+}
+
+.stock,
+.sinStock {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.stock {
+  color: var(--color-verde);
+}
+
+.sinStock {
+  font-weight: 700;
+  color: var(--color-texto-suave);
+}

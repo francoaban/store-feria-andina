@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Producto } from '../catalogo/catalogoSlice';
+import type { Producto } from '../types';
 import { crearStore } from '../store';
 import {
   cantidadAumentada,
@@ -13,8 +13,8 @@ import {
   type EstadoCarrito,
 } from './carritoSlice';
 
-const poncho: Producto = { id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000 };
-const olla: Producto = { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500 };
+const poncho: Producto = { id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000, stock: 5 };
+const olla: Producto = { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500, stock: 5 };
 
 function carritoCon(...productos: Producto[]): EstadoCarrito {
   return productos.reduce(
