@@ -21,8 +21,8 @@ describe('App', () => {
 
   it('muestra en el encabezado cuántos artículos hay en el carrito', () => {
     const store = crearStore();
-    store.dispatch(productoAgregado({ id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800 }));
-    store.dispatch(productoAgregado({ id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800 }));
+    store.dispatch(productoAgregado({ id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800, stock: 5 }));
+    store.dispatch(productoAgregado({ id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800, stock: 5 }));
 
     expect(renderizarConStore(<App />, store)).toContain('aria-label="2 artículos"');
   });

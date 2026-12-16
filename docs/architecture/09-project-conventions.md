@@ -29,7 +29,7 @@ Sin tildes ni `ñ` en los identificadores de código (`diseno`, `catalogo`), con
 | Tipo de estado | `Estado<Dominio>` | `EstadoCarrito`, `EstadoRaiz` |
 | DTO de API | `<Entidad>Dto` | `ProductoDto` |
 | Router de Express | `rutas<Dominio>` | `rutasProductos` |
-| Archivos de API | `<dominio>.<rol>.ts` | `productos.rutas.ts`, `productos.repositorio.ts` |
+| Archivos de API | `<dominio>.<rol>.ts` | `pedidos.rutas.ts`, `pedidos.controlador.ts`, `pedidos.servicio.ts`, `pedidos.validacion.ts`, `pedidos.repositorio.ts`, `pedidos.dominio.ts` |
 | Tablas SQL | plural, `snake_case` | `productos`, `lineas_pedido` |
 | Columnas SQL | `snake_case` | `precio_centavos`, `creado_en` |
 | Variables de entorno | `MAYUSCULAS_SNAKE` | `PUERTO`, `PGHOST` |
@@ -38,8 +38,9 @@ Sin tildes ni `ñ` en los identificadores de código (`diseno`, `catalogo`), con
 
 ## 3. Estructura
 
-- **Por funcionalidad**: `web/src/<dominio>/` y `api/src/<dominio>/`.
-- `compartido/` solo para lo que usan **2 o más dominios**. No se mueve nada ahí "por si acaso".
+- **Por funcionalidad**: `web/src/<dominio>/` y `api/src/<dominio>/`. Toda la lógica de un dominio vive en una sola carpeta; las capas (ruta, controlador, servicio, validación, repositorio, dominio) existen como **archivos con roles en el nombre**, no como carpetas. Encontrar todo lo de un dominio es abrir una carpeta; borrarlo es borrar una carpeta.
+- En el front: `compartido/` solo para lo que usan **2 o más dominios**. No se mueve nada ahí "por si acaso".
+- En la API: `middlewares/` para transversales (Content-Type, autenticación) y `comun/` (opcional) para validadores o helpers compartidos. Misma regla de "2+ dominios".
 - Tests **junto al archivo** que prueban.
 - Sin archivos `index.ts` de reexportación (barrels): las importaciones son directas al archivo, como hoy.
 - Exportaciones **nombradas**. Sin `export default`, salvo donde una herramienta lo exija (`vite.config.ts`).

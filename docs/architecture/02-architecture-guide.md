@@ -85,18 +85,33 @@ Crear `useAppSelector` y `useAppDispatch` con `.withTypes<>()` (API de React Red
 
 ```
 api/src/
-├── index.ts            # Solo arranca el servidor (listen)
-├── app.ts              # crearApp(): arma Express sin escuchar (testeable)
-├── config.ts           # Lee y valida variables de entorno (PUERTO, NODE_ENV)
-├── db.ts               # Pool + pool.on('error')
-├── errores.ts          # ErrorHttp, middleware de errores, handler 404
-└── productos/
-    ├── productos.rutas.ts
-    ├── productos.repositorio.ts   # SQL parametrizado + mapeo de filas a tipos
-    └── productos.test.ts
+├── index.ts                    # Solo arranca el servidor (listen)
+├── app.ts                      # crearApp(): arma Express sin escuchar (testeable)
+├── config.ts                   # Lee y valida variables de entorno (PUERTO, NODE_ENV)
+├── db.ts                       # Pool + pool.on('error')
+├── errores.ts                  # ErrorHttp, middleware de errores, handler 404
+├── registro.ts, seguridad.ts
+├── middlewares/                # Solo transversales (usados por 2+ dominios)
+│   └── <nombre>.ts             # Por ejemplo requiereJson, autenticacionAdmin
+├── comun/                      # (opcional) Validadores o helpers compartidos
+└── <dominio>/                  # Una carpeta por dominio: productos, cooperativas, pedidos…
+    ├── <dominio>.rutas.ts
+    ├── <dominio>.controlador.ts   # (solo si hay bastante lógica HTTP)
+    ├── <dominio>.servicio.ts      # (solo si hay reglas no CRUD)
+    ├── <dominio>.validacion.ts    # (si el dominio recibe bodies)
+    ├── <dominio>.repositorio.ts   # SQL parametrizado + mapeo de filas
+    ├── <dominio>.dominio.ts       # (si hace falta) Tipos y funciones puras
+    └── *.test.ts                  # Tests junto al archivo que prueban
 ```
 
-Cuándo agregar una **capa de servicio**: en cuanto exista lógica de negocio que no sea un CRUD directo (por ejemplo, crear un pedido recalculando precios y controlando stock). Para `GET /productos` alcanza con ruta → repositorio.
+**Regla:** toda la lógica de un dominio vive en una sola carpeta. Las capas existen como **archivos con roles** en el nombre, no como carpetas. Si algo se usa en 2+ dominios, se mueve a `comun/` o se queda en el dominio que lo originó y los demás lo importan. Beneficios: encontrar todo lo de un dominio es abrir una carpeta y borrarlo es borrar una carpeta.
+
+Cuándo agregar cada rol:
+- **repositorio**: siempre que un dominio toque la base.
+- **servicio**: cuando haya reglas que no sean un CRUD directo (crear un pedido recalculando precios y controlando stock, por ejemplo). Para `GET /productos` alcanza con ruta → repositorio.
+- **controlador**: cuando la lógica HTTP excede 2 o 3 líneas por endpoint; antes, la ruta puede llamar directamente al servicio o al repositorio.
+- **validación**: cuando el dominio recibe un body.
+- **dominio**: cuando hay una función pura o una máquina de estados que conviene testear sin Express ni BD.
 
 ### 4.2 Patrones recomendados (con justificación)
 

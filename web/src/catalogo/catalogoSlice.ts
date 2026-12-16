@@ -1,11 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-
-export interface Producto {
-  id: number;
-  nombre: string;
-  categoria: string;
-  precio: number;
-}
+import type { Producto } from '../types';
 
 interface EstadoCatalogo {
   productos: Producto[];
@@ -13,9 +7,9 @@ interface EstadoCatalogo {
 
 const estadoInicial: EstadoCatalogo = {
   productos: [
-    { id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000 },
-    { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500 },
-    { id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800 },
+    { id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000, stock: 4 },
+    { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500, stock: 7 },
+    { id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800, stock: 12 },
   ],
 };
 

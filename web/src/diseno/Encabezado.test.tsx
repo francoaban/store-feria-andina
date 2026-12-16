@@ -13,9 +13,9 @@ describe('Encabezado', () => {
 
   it('suma las cantidades de todas las líneas', () => {
     const store = crearStore();
-    store.dispatch(productoAgregado({ id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000 }));
-    store.dispatch(productoAgregado({ id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000 }));
-    store.dispatch(productoAgregado({ id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500 }));
+    store.dispatch(productoAgregado({ id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000, stock: 5 }));
+    store.dispatch(productoAgregado({ id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000, stock: 5 }));
+    store.dispatch(productoAgregado({ id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500, stock: 5 }));
 
     expect(renderizarConStore(<Encabezado />, store)).toContain('aria-label="3 artículos">3</span>');
   });

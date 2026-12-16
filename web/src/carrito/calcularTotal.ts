@@ -11,15 +11,8 @@ export function calcularTotal(items: ItemCarrito[]): number {
       throw new Error('Cantidad inválida');
     }
     const descuento = item.descuento ?? 0;
-    if (!Number.isFinite(descuento) || descuento < 0 || descuento > 1) {
-      throw new Error('Descuento inválido');
-    }
     return acumulado + item.precio * item.cantidad * (1 - descuento);
   }, 0);
 
-  const tolerancia = Number.EPSILON * 100 * Math.max(1, Math.abs(total));
-  const absolutoRedondeado =
-    Math.round((Math.abs(total) + tolerancia) * 100) / 100;
-
-  return Math.sign(total) * absolutoRedondeado;
+  return Math.round(total * 100) / 100;
 }

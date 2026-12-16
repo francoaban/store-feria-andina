@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Producto } from '../catalogo/catalogoSlice';
+import type { Producto } from '../types';
 import type { EstadoRaiz } from '../store';
 import { calcularTotal, type ItemCarrito } from './calcularTotal';
 
