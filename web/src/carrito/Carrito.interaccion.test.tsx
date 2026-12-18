@@ -3,7 +3,14 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
+import { productosCargados } from '../catalogo/catalogoSlice';
 import { crearStore } from '../store';
+
+const productosFeria = [
+  { id: 1, nombre: 'Poncho de llama', categoria: 'Textiles', precio: 45000, stock: 4 },
+  { id: 2, nombre: 'Olla de barro', categoria: 'Cerámica', precio: 12500, stock: 7 },
+  { id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800, stock: 12 },
+];
 
 let store: ReturnType<typeof crearStore>;
 
@@ -21,6 +28,7 @@ function clic(nombre: string) {
 
 beforeEach(() => {
   store = crearStore();
+  store.dispatch(productosCargados(productosFeria));
   render(
     <Provider store={store}>
       <App />
