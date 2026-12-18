@@ -65,7 +65,7 @@ Un parámetro faltante, repetido o fuera de rango responde `400 QUERY_INVALIDO`.
 
 ### Protecciones
 
-- **Límite de peticiones:** 120 por minuto por IP; el exceso responde `429 DEMASIADAS_PETICIONES`.
+- **Límite de peticiones (decisión del equipo):** 120 por minuto por IP; el exceso responde `429 DEMASIADAS_PETICIONES`.
 - **Cuerpo JSON:** máximo 100 KB.
 - **Base de datos:** cada consulta se corta a los 5 s y la conexión debe abrirse en 2 s.
 - **Consultas:** siempre parametrizadas, sin concatenar datos del usuario.
@@ -73,6 +73,12 @@ Un parámetro faltante, repetido o fuera de rango responde `400 QUERY_INVALIDO`.
 Si la API queda detrás de un reverse-proxy, hay que configurar cómo se obtiene la IP real del visitante antes de depender del límite de peticiones (ver [bitácora M3](docs/bitacora-m3.md)).
 
 Todavía no hay endpoints de pedidos: su diseño está en [`docs/api-pedidos.md`](docs/api-pedidos.md).
+
+## Catálogo en el front
+
+- `Catalogo` (`web/src/catalogo/Catalogo.tsx`): pide la primera página de productos de una cooperativa y muestra una `TarjetaProducto` por cada uno, con su botón «Agregar al carrito». Maneja los estados de carga, error y lista vacía del slice `catalogo`.
+- `TarjetaProducto`: muestra nombre, precio en pesos y stock; con stock 0 muestra «Sin stock». Recibe el producto por props y acepta `acciones` opcionales (por ejemplo, el botón del carrito).
+- `Paginador`: cambia de página con el thunk `cargarProductos`.
 
 ## Documentación
 

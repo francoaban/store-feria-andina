@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { productosCargados } from './catalogoSlice';
 import { crearStore } from '../store';
 import type { Producto } from '../types';
 import { Catalogo } from './Catalogo';
@@ -19,8 +20,7 @@ function pagina(items: Producto[], paginaActual = 1, porPagina = 20) {
   return { items, pagina: paginaActual, porPagina, total: items.length };
 }
 
-function montar(cooperativaId = 1) {
-  const store = crearStore();
+function montar(cooperativaId = 1, store = crearStore()) {
   return render(
     <Provider store={store}>
       <Catalogo cooperativaId={cooperativaId} />
@@ -77,5 +77,27 @@ describe('Catalogo', () => {
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/productos?cooperativaId=7&pagina=1&porPagina=20'),
     );
+  });
+
+  it('no vuelve a pedir productos si el catálogo ya se cargó', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const store = crearStore();
+    store.dispatch(productosCargados(productos));
+
+    montar(1, store);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+  });
+
+  it('agrega el producto al carrito al hacer clic en "Agregar al carrito"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta(pagina(productos))));
+    const store = crearStore();
+
+    montar(1, store);
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar Poncho de llama al carrito' }));
+
+    expect(store.getState().carrito.lineas.map((linea) => linea.productoId)).toEqual([1]);
   });
 });
