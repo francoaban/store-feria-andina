@@ -8,6 +8,7 @@
 - TypeScript estricto: no usar `any`.
 - Nombres del dominio en español.
 - Commits con Conventional Commits.
+- Todas las consultas SQL deben estar parametrizadas exclusivamente con placeholders y parámetros enlazados. Está prohibido interpolar o concatenar valores en el SQL, incluso si parecen confiables.
 
 ## No hacer
 - No agregar dependencias nuevas sin avisar.

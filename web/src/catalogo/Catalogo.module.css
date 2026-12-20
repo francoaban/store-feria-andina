@@ -1,0 +1,18 @@
+.grilla {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.celda {
+  display: flex;
+}
+
+.estado {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-style: italic;
+}

@@ -6,6 +6,7 @@ import { calcularTotal, type ItemCarrito } from './calcularTotal';
 export interface LineaCarrito extends ItemCarrito {
   productoId: number;
   nombre: string;
+  stockMaximo: number;
 }
 
 export interface EstadoCarrito {
@@ -24,19 +25,25 @@ const carritoSlice = createSlice({
       const producto = accion.payload;
       const linea = estado.lineas.find((l) => l.productoId === producto.id);
       if (linea) {
-        linea.cantidad += 1;
+        if (linea.cantidad < linea.stockMaximo) {
+          linea.cantidad += 1;
+        }
       } else {
+        if (producto.stock <= 0) {
+          return;
+        }
         estado.lineas.push({
           productoId: producto.id,
           nombre: producto.nombre,
           precio: producto.precio,
           cantidad: 1,
+          stockMaximo: producto.stock,
         });
       }
     },
     cantidadAumentada(estado, accion: PayloadAction<number>) {
       const linea = estado.lineas.find((l) => l.productoId === accion.payload);
-      if (linea) {
+      if (linea && linea.cantidad < linea.stockMaximo) {
         linea.cantidad += 1;
       }
     },

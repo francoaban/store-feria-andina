@@ -4,8 +4,8 @@
 
 | Área | Tests | Cobertura | Observación |
 |---|---|---|---|
-| `web/` | 54 tests en 11 archivos (Vitest) | 100 % (sent./ramas/func./líneas) | Buena base. Algunos tests comparan HTML como texto. |
-| `api/` | 0 | — | No hay script `test`. |
+| `web/` | 78 tests en 15 archivos (Vitest) | 100 % (sent./ramas/func./líneas) | Buena base. Algunos tests comparan HTML como texto. |
+| `api/` | 28 tests (`node:test`, Supertest) | — | Pruebas HTTP con repositorio inyectado. |
 | E2E | 0 | — | — |
 | CI | No hay | — | — |
 
@@ -21,21 +21,21 @@ Tiempo de la suite web en frío: ~31 s, con el 81 % en arrancar el entorno jsdom
 
 ### 2.1 Unitarios (front y back)
 - **Qué:** `calcularTotal`, reducers, selectores, mapeo de filas en los repositorios, validadores y utilidades de formato.
-- **Cómo:** Vitest, sin DOM (entorno `node`). Son rápidos y deterministas.
+- **Cómo:** Vitest en `web/` y `node:test` en `api/`, sin DOM. Son rápidos y deterministas.
 - **Bordes obligatorios** en dinero: 0, valores negativos, valores grandes, redondeo de medios centavos y descuentos en 0 y 1.
 
 ### 2.2 Integración de front
 - **Qué:** componente + store real (`crearStore`) + Testing Library, con consultas **por rol y nombre accesible** (`getByRole('button', { name: … })`).
 - **Regla:** preferir esto a `renderToStaticMarkup` + `toContain('<span …>')`. Los tests por rol **también validan la accesibilidad** y no se rompen cuando cambia el marcado.
-- **Red:** cuando se conecte RTK Query, simular `fetch` con `vi.spyOn(globalThis, 'fetch')` (sin dependencias). Evaluar MSW solo si los casos se multiplican (requiere aprobación).
+- **Red:** el thunk `cargarProductos` simula `fetch` con `vi.stubGlobal`. Evaluar MSW solo si los casos se multiplican (requiere aprobación).
 - Cubrir siempre los **estados de carga, vacío, error y éxito**.
 
 ### 2.3 Integración de API
-- **Qué:** rutas HTTP de punta a punta contra una BD real de test.
-- **Cómo (sin dependencias nuevas):** `crearApp()` + `app.listen(0)` + `fetch` nativo de Node.
-- **BD:** PostgreSQL de test (local o contenedor en CI) con la base `feria_andina_test`. Correr `schema.sql` al inicio y truncar las tablas entre tests.
-- **Casos mínimos para `GET /productos`:** 200 con la forma del contrato (`precio` numérico), orden por nombre, lista vacía y 500 con un formato de error sin stack (simulando un error del repositorio).
-- **Runner:** agregar `vitest` como devDependency de `api` (ya se usa en el monorepo, así que no suma tecnología nueva). Alternativa sin instalar nada: `node --test`.
+- **Qué:** pruebas HTTP de las rutas Express con el repositorio inyectado; no requieren una base de datos real.
+- **Cómo:** `crearApp()` + Supertest, sin abrir un puerto real.
+- **Casos para `GET /productos`:** 200 con la forma del contrato, valores inválidos (400), y errores del repositorio (500 sin detalles internos).
+- **Runner:** `node:test`; Supertest es una devDependency de `api/`.
+- **Pendiente:** agregar pruebas separadas contra PostgreSQL de test para validar el repositorio y el esquema.
 
 ### 2.4 E2E (P3)
 - **Herramienta sugerida:** Playwright (requiere aprobación). Permite probar varios navegadores y viewports móviles, y validar accesibilidad con `@axe-core/playwright`.

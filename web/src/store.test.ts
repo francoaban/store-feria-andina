@@ -3,17 +3,26 @@ import { productoAgregado } from './carrito/carritoSlice';
 import { crearStore, type EstadoRaiz } from './store';
 
 describe('crearStore', () => {
-  it('arranca con el catálogo inicial y el carrito vacío', () => {
+  it('arranca con el catálogo vacío en estado inicial y el carrito vacío', () => {
     const estado = crearStore().getState();
 
-    expect(estado.catalogo.productos).toHaveLength(3);
+    expect(estado.catalogo.productos).toEqual([]);
+    expect(estado.catalogo.estado).toBe('inicial');
     expect(estado.carrito.lineas).toEqual([]);
   });
 
   it('usa el estado previo que recibe', () => {
     const estadoPrevio: EstadoRaiz = {
-      catalogo: { productos: [{ id: 9, nombre: 'Charango', categoria: 'Música', precio: 90000, stock: 5 }] },
-      carrito: { lineas: [{ productoId: 9, nombre: 'Charango', precio: 90000, cantidad: 2 }] },
+      catalogo: {
+        productos: [{ id: 9, nombre: 'Charango', categoria: 'Música', precio: 90000, stock: 5 }],
+        estado: 'listo',
+        pagina: 1,
+        porPagina: 20,
+        total: 1,
+      },
+      carrito: {
+        lineas: [{ productoId: 9, nombre: 'Charango', precio: 90000, cantidad: 2, stockMaximo: 5 }],
+      },
     };
 
     const estado = crearStore(estadoPrevio).getState();

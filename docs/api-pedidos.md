@@ -497,7 +497,7 @@ type Resultado<T> = { ok: true; valor: T } | { ok: false; detalles: DetalleError
 ### 6.4 Impacto sobre lo existente
 
 - `productos/` ya está organizado por funcionalidad; solo hay que **extender** el repositorio y el DTO para exponer `stock` y `cooperativa`. No se parte en carpetas por rol.
-- `GET /productos` agregará `stock` y `cooperativa: { id, nombre }` (**por implementar**). El front ya tiene `stock` en `Producto` (`web/src/types.ts`) pero todavía no consume la API.
+- `GET /productos` ya expone `stock` y el front consume `/api/productos`. Queda pendiente agregar `cooperativa: { id, nombre }` a la respuesta.
 - `ErrorHttp` sumará `detalles?` (**por implementar**). Los tests actuales no cambian.
 - Variables nuevas en `api/.env.example`: `ADMIN_TOKEN` (**por implementar**).
 - `db.ts` agrega `enTransaccion<T>()` (**por implementar**); el pool actual se mantiene para consultas que no requieran transacción.
