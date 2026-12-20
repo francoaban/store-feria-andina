@@ -20,7 +20,9 @@ describe('crearStore', () => {
         porPagina: 20,
         total: 1,
       },
-      carrito: { lineas: [{ productoId: 9, nombre: 'Charango', precio: 90000, cantidad: 2 }] },
+      carrito: {
+        lineas: [{ productoId: 9, nombre: 'Charango', precio: 90000, cantidad: 2, stockMaximo: 5 }],
+      },
     };
 
     const estado = crearStore(estadoPrevio).getState();

@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Producto } from '../types';
 
 export type EstadoCarga = 'inicial' | 'cargando' | 'listo' | 'error';
@@ -34,6 +34,27 @@ export interface PaginaProductos {
   porPagina: number;
   total: number;
 }
+
+interface EstadoCatalogoConCarrito {
+  catalogo: { productos: Producto[] };
+  carrito: { lineas: Array<{ productoId: number; cantidad: number }> };
+}
+
+export const seleccionarProductosDisponibles = createSelector(
+  [
+    (estado: EstadoCatalogoConCarrito) => estado.catalogo.productos,
+    (estado: EstadoCatalogoConCarrito) => estado.carrito.lineas,
+  ],
+  (productos, lineas) =>
+    productos.map((producto) => ({
+      ...producto,
+      stock: Math.max(
+        0,
+        producto.stock -
+          (lineas.find((linea) => linea.productoId === producto.id)?.cantidad ?? 0),
+      ),
+    })),
+);
 
 function esProducto(valor: unknown): valor is Producto {
   if (typeof valor !== 'object' || valor === null) return false;

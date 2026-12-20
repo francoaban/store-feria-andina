@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { productoAgregado } from '../carrito/carritoSlice';
 import { useAppDispatch, useAppSelector } from '../hooks';
-import { cargarProductos } from './catalogoSlice';
+import { cargarProductos, seleccionarProductosDisponibles } from './catalogoSlice';
 import { TarjetaProducto } from './TarjetaProducto';
 import estilos from './Catalogo.module.css';
 
@@ -19,7 +19,7 @@ interface PropsCatalogo {
  */
 export function Catalogo({ cooperativaId }: PropsCatalogo) {
   const despachar = useAppDispatch();
-  const productos = useAppSelector((raiz) => raiz.catalogo.productos);
+  const productos = useAppSelector(seleccionarProductosDisponibles);
   const estado = useAppSelector((raiz) => raiz.catalogo.estado);
 
   useEffect(() => {
@@ -49,6 +49,7 @@ export function Catalogo({ cooperativaId }: PropsCatalogo) {
                 type="button"
                 className="boton-principal"
                 aria-label={`Agregar ${producto.nombre} al carrito`}
+                disabled={producto.stock <= 0}
                 onClick={() => despachar(productoAgregado(producto))}
               >
                 Agregar al carrito

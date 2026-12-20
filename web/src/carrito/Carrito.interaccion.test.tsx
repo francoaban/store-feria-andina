@@ -45,7 +45,7 @@ describe('interacción con el carrito', () => {
     clic('Agregar Olla de barro al carrito');
 
     expect(store.getState().carrito.lineas).toEqual([
-      { productoId: 2, nombre: 'Olla de barro', precio: 12500, cantidad: 1 },
+      { productoId: 2, nombre: 'Olla de barro', precio: 12500, cantidad: 1, stockMaximo: 7 },
     ]);
     expect(carrito().getByText('Olla de barro')).toBeTruthy();
     expect(totalDelCarrito()).toContain('$ 12.500,00');
@@ -56,6 +56,18 @@ describe('interacción con el carrito', () => {
     clic('Agregar Poncho de llama al carrito');
 
     expect(screen.getByLabelText('2 artículos').textContent).toBe('2');
+  });
+
+  it('impide agregar al carrito más unidades que el stock y actualiza el disponible', () => {
+    const boton = screen.getByRole('button', { name: 'Agregar Poncho de llama al carrito' });
+
+    for (let intento = 0; intento < 5; intento += 1) {
+      fireEvent.click(boton);
+    }
+
+    expect(store.getState().carrito.lineas[0].cantidad).toBe(4);
+    expect(screen.getByText('Sin stock')).toBeTruthy();
+    expect(boton).toHaveProperty('disabled', true);
   });
 
   it('"+" aumenta la cantidad de ese producto', () => {

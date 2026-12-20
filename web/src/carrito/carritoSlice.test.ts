@@ -32,7 +32,7 @@ describe('carritoSlice', () => {
     const estado = carritoCon(poncho);
 
     expect(estado.lineas).toEqual([
-      { productoId: 1, nombre: 'Poncho de llama', precio: 45000, cantidad: 1 },
+      { productoId: 1, nombre: 'Poncho de llama', precio: 45000, cantidad: 1, stockMaximo: 5 },
     ]);
   });
 
@@ -47,6 +47,26 @@ describe('carritoSlice', () => {
     const estado = carritoReducer(carritoCon(olla), cantidadAumentada(olla.id));
 
     expect(estado.lineas[0].cantidad).toBe(2);
+  });
+
+  it('no permite agregar más unidades que el stock disponible', () => {
+    const productoConStockLimitado = { ...poncho, stock: 2 };
+    let estado = carritoReducer(undefined, { type: 'inicio' });
+
+    for (let intento = 0; intento < 4; intento += 1) {
+      estado = carritoReducer(estado, productoAgregado(productoConStockLimitado));
+    }
+
+    expect(estado.lineas[0].cantidad).toBe(2);
+    expect(
+      carritoReducer(estado, cantidadAumentada(productoConStockLimitado.id)).lineas[0].cantidad,
+    ).toBe(2);
+  });
+
+  it('no agrega productos sin stock', () => {
+    const estado = carritoReducer(undefined, productoAgregado({ ...poncho, stock: 0 }));
+
+    expect(estado.lineas).toEqual([]);
   });
 
   it('disminuye la cantidad de una línea', () => {

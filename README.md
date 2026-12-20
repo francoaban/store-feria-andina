@@ -77,7 +77,7 @@ Todavía no hay endpoints de pedidos: su diseño está en [`docs/api-pedidos.md`
 ## Catálogo en el front
 
 - `Catalogo` (`web/src/catalogo/Catalogo.tsx`): pide la primera página de productos de una cooperativa y muestra una `TarjetaProducto` por cada uno, con su botón «Agregar al carrito». Maneja los estados de carga, error y lista vacía del slice `catalogo`.
-- `TarjetaProducto`: muestra nombre, precio en pesos y stock; con stock 0 muestra «Sin stock». Recibe el producto por props y acepta `acciones` opcionales (por ejemplo, el botón del carrito).
+- `TarjetaProducto` (`web/src/catalogo/TarjetaProducto.tsx`): muestra nombre, precio en pesos y stock; con stock 0 muestra «Sin stock». Recibe el producto por props y acepta `acciones` opcionales (por ejemplo, el botón del carrito).
 - `Paginador`: cambia de página con el thunk `cargarProductos`.
 
 ## Documentación

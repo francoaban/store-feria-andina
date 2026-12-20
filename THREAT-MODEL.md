@@ -59,7 +59,7 @@ Feria Andina es una tienda web para una cooperativa de artesanos del noroeste ar
 - input: respuesta JSON de `/api/productos` y clicks/keyboard.
 - invariants:
   - I7 El thunk `cargarProductos` sólo acepta respuestas que pasen `esPaginaProductos`, que valida el contenedor **y cada item con `esProducto`**. Enforced: `web/src/catalogo/catalogoSlice.ts`.
-  - I8 La UI renderiza todos los strings de producto como texto React (no `dangerouslySetInnerHTML`, no `innerHTML` manual). Enforced: `web/src/catalogo/ListaProductos.tsx`, `web/src/catalogo/TarjetaProducto.tsx`, `web/src/catalogo/Catalogo.tsx`.
+  - I8 La UI renderiza todos los strings de producto como texto React (no `dangerouslySetInnerHTML`, no `innerHTML` manual). Enforced: `web/src/catalogo/TarjetaProducto.tsx`, `web/src/catalogo/Catalogo.tsx`.
 
 ### S3 Esquema y migraciones
 - paths: `api/schema.sql`

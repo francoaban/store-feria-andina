@@ -49,6 +49,7 @@ export function Carrito() {
                   type="button"
                   className="boton-icono"
                   aria-label={`Agregar una unidad de ${linea.nombre}`}
+                  disabled={linea.cantidad >= linea.stockMaximo}
                   onClick={() => despachar(cantidadAumentada(linea.productoId))}
                 >
                   +
