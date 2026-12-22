@@ -1,12 +1,14 @@
 import express, { type RequestHandler } from 'express';
 import { manejarErrores, manejarRutaInexistente } from './errores.ts';
 import { crearLimitador } from './limitador.ts';
+import { crearPedido as crearPedidoEnLaBase } from './pedidos/pedidos.repositorio.ts';
+import { crearRutasPedidos, type DependenciasPedidos } from './pedidos/pedidos.rutas.ts';
 import { crearRutasProductos, type DependenciasProductos } from './productos/productos.rutas.ts';
 import { encabezadosDeSeguridad } from './seguridad.ts';
 
 export const LIMITE_CUERPO = '100kb';
 
-export interface DependenciasApp extends Partial<DependenciasProductos> {
+export interface DependenciasApp extends Partial<DependenciasProductos>, Partial<DependenciasPedidos> {
   /** Permite reemplazar el limitador en los tests que no quieren contar peticiones. */
   limitador?: RequestHandler;
 }
@@ -25,6 +27,11 @@ export function crearApp(dependencias: DependenciasApp = {}) {
     crearRutasProductos(
       dependencias.listarProductos ? { listarProductos: dependencias.listarProductos } : undefined,
     ),
+  );
+
+  app.use(
+    '/pedidos',
+    crearRutasPedidos({ crearPedido: dependencias.crearPedido ?? crearPedidoEnLaBase }),
   );
 
   app.use(manejarRutaInexistente);

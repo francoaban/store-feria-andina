@@ -1,0 +1,140 @@
+import type { PoolClient } from 'pg';
+import { pool } from '../db.ts';
+import {
+  armarLinea,
+  SinStock,
+  type ItemPedido,
+  type LineaPedido,
+  type Pedido,
+} from './pedidos.rutas.ts';
+
+interface FilaProductoBloqueada {
+  id: number;
+  precio: string;
+  stock: number;
+}
+
+/** Suma las cantidades por productoId: la ruta permite repetir un producto en varias líneas. */
+function consolidarPorProducto(items: ItemPedido[]): Map<number, number> {
+  const consolidado = new Map<number, number>();
+  for (const item of items) {
+    consolidado.set(item.productoId, (consolidado.get(item.productoId) ?? 0) + item.cantidad);
+  }
+  return consolidado;
+}
+
+async function bloquearProductos(
+  cliente: PoolClient,
+  cooperativaId: number,
+  ids: number[],
+): Promise<Map<number, FilaProductoBloqueada>> {
+  // SELECT FOR UPDATE con los ids ordenados: bloquea cada fila una sola vez y
+  // siempre en el mismo orden, así dos pedidos concurrentes no se deadlockean.
+  const { rows } = await cliente.query<FilaProductoBloqueada>(
+    `SELECT id, precio, stock
+       FROM productos
+      WHERE cooperativa_id = $1 AND id = ANY($2::int[])
+      ORDER BY id
+      FOR UPDATE`,
+    [cooperativaId, ids],
+  );
+  return new Map(rows.map((fila) => [fila.id, fila]));
+}
+
+function precioDeFila(fila: FilaProductoBloqueada): number {
+  const precio = Number(fila.precio);
+  if (!Number.isFinite(precio)) {
+    throw new Error(`Precio inválido en el producto ${fila.id}: "${fila.precio}"`);
+  }
+  return precio;
+}
+
+/**
+ * Crea un pedido en una transacción. Lanza `SinStock` si no alcanza el stock
+ * de alguna línea; en ese caso no se descuenta nada ni se persiste el pedido.
+ *
+ * Todas las consultas van parametrizadas (ver AGENTS.md): los valores viajan
+ * como `$N`, nunca interpolados en el SQL.
+ */
+export async function crearPedido(datos: {
+  cooperativaId: number;
+  items: ItemPedido[];
+}): Promise<Pedido> {
+  const { cooperativaId, items } = datos;
+  const pedidoPorProducto = consolidarPorProducto(items);
+  const idsOrdenados = [...pedidoPorProducto.keys()].sort((a, b) => a - b);
+
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+
+    const productos = await bloquearProductos(cliente, cooperativaId, idsOrdenados);
+
+    // Validar todo antes de mutar: "todo o nada".
+    for (const [productoId, cantidadTotal] of pedidoPorProducto) {
+      const fila = productos.get(productoId);
+      const disponible = fila?.stock ?? 0;
+      if (!fila || disponible < cantidadTotal) {
+        throw new SinStock(productoId, disponible, cantidadTotal);
+      }
+    }
+
+    // Deducir stock de cada producto una sola vez (por si vinieron líneas repetidas).
+    for (const [productoId, cantidadTotal] of pedidoPorProducto) {
+      await cliente.query(
+        `UPDATE productos
+            SET stock = stock - $1
+          WHERE id = $2 AND cooperativa_id = $3`,
+        [cantidadTotal, productoId, cooperativaId],
+      );
+    }
+
+    // Armar las líneas de la respuesta con el precio vigente en la base.
+    const lineas: LineaPedido[] = items.map((item) => {
+      const fila = productos.get(item.productoId);
+      if (!fila) {
+        // No debería ocurrir: `bloquearProductos` ya cubrió este id.
+        throw new SinStock(item.productoId, 0, item.cantidad);
+      }
+      return armarLinea(item, precioDeFila(fila));
+    });
+
+    const total = lineas.reduce((acc, linea) => acc + linea.total, 0);
+
+    const { rows: filasPedido } = await cliente.query<{ id: number }>(
+      `INSERT INTO pedidos (cooperativa_id, total)
+       VALUES ($1, $2)
+       RETURNING id`,
+      [cooperativaId, total],
+    );
+    const pedidoId = filasPedido[0].id;
+
+    for (const linea of lineas) {
+      await cliente.query(
+        `INSERT INTO pedido_lineas
+            (pedido_id, producto_id, cantidad, precio_unitario,
+             subtotal, monto_descuento, total, porcentaje)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          pedidoId,
+          linea.productoId,
+          linea.cantidad,
+          linea.precioUnitario,
+          linea.subtotal,
+          linea.montoDescuento,
+          linea.total,
+          linea.porcentaje,
+        ],
+      );
+    }
+
+    await cliente.query('COMMIT');
+    return { id: pedidoId, cooperativaId, lineas, total };
+  } catch (error) {
+    // Un ROLLBACK que falle no debe tapar el error real (por ejemplo un `SinStock`).
+    await cliente.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}
