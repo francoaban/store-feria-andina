@@ -1,6 +1,6 @@
 # Bitácora M4 · Calidad antes del deploy
 
-Última actualización: 2026-12-22.
+Última actualización: 2026-12-24 (tarde: +2 refactors sobre `pedidos` con commits propios).
 
 ## Alcance
 M4 cierra la calidad previa al deploy del catálogo y suma el primer flujo de
@@ -25,11 +25,11 @@ auditoría de seguridad. Todo el SQL del dominio va parametrizado (AGENTS.md).
   - ➕ Valores negativos: `cantidad = -1` y `precioUnitario = -0.01` → `ValorNegativo`.
   - ➕ Precio 0 con `cantidad ≥ 10`: no se aplica descuento aunque pase el umbral (`aplicaDescuento` exige `precioUnitario > 0`).
   - ➕ Invariante `subtotal - montoDescuento === total` y `porcentaje ∈ {0, 10}`.
-  - ⏳ `-0` como cantidad o precio: pendiente. `-0 < 0` es `false` y `Number.isInteger(-0)` es `true`, así que debería tratarse como 0; falta un caso explícito.
-  - ⏳ Cantidades muy grandes (`Number.MAX_SAFE_INTEGER` o `1e15` con precio decimal): pendiente. El subtotal crudo pierde precisión antes del redondeo; falta un caso que documente el límite aceptado.
-  - ⏳ Precio con más de dos decimales (ej. `99.999`): pendiente. Se redondea sin aviso; conviene fijarlo en un test.
+  - ✅ `-0` como cantidad o precio: documentado como equivalente a 0 (pasa las validaciones porque `Number.isInteger(-0)` es `true` y `-0 >= 0` es `true`); dos tests nuevos fijan el contrato en `calcularDescuento · casos borde numéricos`.
+  - ✅ Cantidad muy grande (`1_000_000` × `1234.56`): nuevo test que verifica la invariante `subtotal - montoDescuento === total` tras redondeo y que los tres montos quedan `Number.isFinite`.
+  - ✅ Precio con más de dos decimales: dos tests nuevos (`1.235` sin descuento → subtotal 1.24; `1.2345 × 10` con descuento → subtotal 12.35, descuento 1.23, total 11.12).
 - Cobertura: `node --experimental-test-coverage --test src/pedidos/descuentos.test.ts`
-  pasó 30/30 tests y reportó `descuentos.ts` con 100 % de líneas, ramas y
+  pasó 38/38 tests y reportó `descuentos.ts` con 100 % de líneas, ramas y
   funciones.
 
 ### `POST /pedidos` · integración HTTP con Supertest
@@ -77,10 +77,11 @@ caso vacío (idempotencia del runner).
 
 ### Totales
 
-- `npm --prefix api test` → **73/73** en verde (los 3 tests nuevos del refactor "un test por cantidad" en `descuentos.test.ts`).
+- `npm test` (raíz, `web` + `api` unitarios) → **82/82** en verde. El salto respecto de 73/73 se explica por los 5 casos borde nuevos de `descuentos.test.ts` y los 4 tests nuevos de `config.test.ts` para `CONFIAR_EN_PROXY` y `PG_SSL`.
 - `npm --prefix api run test:integration` → **3/3 saltados** sin Docker,
-  **3/3 reales** cuando Docker Desktop corre.
-- `npm --prefix api run typecheck` → sin errores.
+  **3/3 reales** con Docker Desktop corriendo (verificado en esta iteración, ~74 s por el arranque del contenedor).
+- `npm run typecheck` → sin errores en `web` ni `api`.
+- `npm run lint` → 0 errores, 0 warnings.
 
 ## Refactors
 
@@ -93,6 +94,8 @@ caso vacío (idempotencia del runner).
 | `schema.sql` monolítico con `CREATE TABLE` sin control de aplicación | `api/migrations/0001_init.sql`, `api/src/migrador.ts`, `api/src/migrador.cli.ts` | Esquema partido en migraciones numeradas; runner propio con tabla `migraciones` (idempotente, transacción por archivo). |
 | Falta de prueba del repositorio contra PostgreSQL real | `api/test-integracion/pedidos.repositorio.test.ts` | Suite de integración con `@testcontainers/postgresql` en glob separado. |
 | Varios valores dentro de un solo `it` (ocultaba qué cantidad fallaba) | `api/src/pedidos/descuentos.test.ts` | El bucle quedó fuera del `it`, generando un test independiente por cantidad. |
+| Acoplamiento inverso infra→HTTP: `pedidos.repositorio.ts` importaba `SinStock`, tipos y `armarLinea` desde `pedidos.rutas.ts` | `api/src/pedidos/pedidos.dominio.ts` (nuevo), `api/src/pedidos/pedidos.rutas.ts`, `api/src/pedidos/pedidos.repositorio.ts` | Extracción a `pedidos.dominio.ts` con los tipos, `SinStock`, `DependenciasPedidos` y `armarLinea`. Rutas y repositorio pasan a depender del dominio, no entre sí. Commit aparte `refactor(pedidos): extrae dominio…` (`5a113fb`). |
+| Rama imposible con comentario-disculpa: el `map` de líneas en `crearPedido` disfrazaba un bug interno de `SinStock`/409 | `api/src/pedidos/pedidos.repositorio.ts` | Nuevo helper `filaBloqueadaDe` que lanza `Error` con mensaje de invariante violada; el `map` queda como proyección pura. Commit aparte `refactor(pedidos): elimina la rama imposible…` (`1c2fce6`). |
 
 ## Code review (PR: link)
 
@@ -101,12 +104,12 @@ caso vacío (idempotencia del runner).
 | Aserción débil/redundante del porcentaje en `descuentos.test.ts` | Aplicado: eliminada la comprobación redundante | Los tests 9/10/11 unidades verifican el porcentaje exacto; el barrido `{0, 10}` no añadía garantía distinta. |
 | Prueba de pureza en `descuentos.test.ts` | Aplicado: eliminada la prueba sin valor diagnóstico | La igualdad entre dos llamadas iguales no demuestra ausencia de efectos secundarios; no se reemplazó porque no hay estado observable que fijar. |
 | Varios valores dentro de un solo test en `descuentos.test.ts` ([línea 28](../api/src/pedidos/descuentos.test.ts#L28)) | Aplicado: bucle movido fuera del `it`, un test por cantidad | El bucle generaba `it(...)` dinámicos (10, 11, 50, 100); ahora un fallo no corta las otras cantidades y el reporter lista cuál cantidad rompió. |
+| Acoplamiento inverso infra→HTTP en `pedidos.repositorio.ts` (importaba de `pedidos.rutas.ts`) | Aplicado en commit propio `5a113fb` | Dominio movido a `pedidos.dominio.ts`; rompe el ciclo conceptual y permite usar el repo sin la capa Express. Tests 82/82 verde sin cambios de aserción. |
+| Rama imposible en el `map` de líneas de `crearPedido` que disfrazaba un bug interno de `SinStock` | Aplicado en commit propio `1c2fce6` | Helper `filaBloqueadaDe` con invariante explícita; un bug futuro se expondría como 500 en logs en vez de 409 falso al operador. Tests 82/82 verde; la rama era inalcanzable, por eso no hay test que la cubra. |
 
 ## Seguridad
 
-- **npm audit** con `npm_config_offline=true`: 0 vulnerabilidades reportadas
-  usando la caché local; no se consultó el registro en vivo. Reejecutar al
-  agregar Testcontainers y sus transitivas antes del deploy.
+- **npm audit en vivo** (raíz, `api/` y `web/`) con `--audit-level=low`: **0 vulnerabilidades** contra el registro público, incluyendo las transitivas que agrega `@testcontainers/postgresql` (`ssh2`, `protobufjs`, dockerode y compañía). Se vuelve a correr como último gate del pipeline antes del deploy, porque el advisory DB se actualiza varias veces al día.
 - **SQL parametrizado**: todas las consultas del repositorio usan placeholders
   (`$1`, `$2`, …) con valores enlazados; no hay interpolación (AGENTS.md). El
   test unitario del repositorio verifica que cada query con `$N` reciba sus
@@ -124,17 +127,22 @@ caso vacío (idempotencia del runner).
 - **OWASP Top 10:2025**: sin hallazgos nuevos. La API sigue exponiendo solo
   catálogo público + creación de pedidos sin autenticación (no hay cuentas ni
   pagos aún); el modelo de amenazas explícitamente deja auth fuera.
-- **Pendiente de validar en despliegue**: privilegios mínimos del rol de BD
-  (hoy la app corre con el rol dueño del schema), `trust proxy` para que el
-  rate limiter cuente IPs reales detrás del reverse-proxy, y terminación TLS.
+- **Endurecimiento pre-deploy aplicado en esta iteración:**
+
+  | Capa | Cambio | Archivo |
+  |---|---|---|
+  | Rol mínimo de PostgreSQL | `feria_andina_app` con `CONNECT`, `USAGE`, `SELECT` sobre catálogo, `UPDATE (stock)` sobre `productos`, `SELECT/INSERT` sobre `pedidos` y `pedido_lineas`, `USAGE` sobre secuencias. Sin `DELETE`, `TRUNCATE`, `CREATE`, ni privilegios por defecto; cada nueva tabla deberá otorgar su propio GRANT. El script se corre una vez con un usuario admin pasando `-v app_password=...`. | `api/migrations/0002_rol_app.sql` |
+  | `trust proxy` configurable y seguro | Nueva variable `CONFIAR_EN_PROXY` validada en `config.ts`: se aceptan número de saltos, `loopback`, `linklocal`, `uniquelocal` o listas de IP/CIDR; **nunca `true`** (es un CVE conocido de `express-rate-limit`: cualquiera podría spoofear `X-Forwarded-For` y saltear el límite). Se aplica desde `crearApp({ confiarEnProxy })`. | `api/src/config.ts`, `api/src/app.ts`, `api/src/index.ts` |
+  | TLS hacia PostgreSQL | Nueva variable `PG_SSL` con tres modos: `disable` (default local/tests), `require` (TLS sin verificar cadena, staging) y `verify-full` (TLS estricto, producción). Cualquier otro valor falla rápido en el arranque. El pool consume `ssl: pgSsl` desde `config.ts`. | `api/src/db.ts`, `api/src/config.ts` |
+  | Documentación de entorno | Se agregan `PG_SSL` y `CONFIAR_EN_PROXY` al `.env.example` con nota explícita de no usar `true`. | `api/.env.example` |
+  | Cobertura de la config | Tests nuevos en `config.test.ts` para número de saltos, string IP, los dos modos TLS válidos y el rechazo de `PG_SSL` desconocido. | `api/src/config.test.ts` |
 
 ## Pendientes abiertos
 
-- **Casos borde sin test** · `descuentos.test.ts`: `-0`, cantidades enormes y
-  precios con más de dos decimales (ver sección Tests).
+- ~~**Casos borde sin test** · `descuentos.test.ts`: `-0`, cantidades enormes y precios con más de dos decimales~~ · resuelto en esta iteración (sección Tests, 5 casos nuevos en `calcularDescuento · casos borde numéricos`).
 - ~~**Snapshot histórico de arquitectura**~~ · resuelto: [`docs/architecture/01-project-analysis.md`](architecture/01-project-analysis.md#7-estado-al-2026-12-22-delta-sobre-este-audit)
   §7 agrega una nota de estado con tabla "afirmación → estado hoy → referencia"
   sin tocar el audit original.
-- **Auditoría de la cadena de Testcontainers** antes del primer deploy: la
-  devDep agrega transitivas (`ssh2`, `protobufjs`, dockerode) que `npm audit`
-  debe revisar contra el registro en vivo, no solo la caché local.
+- ~~**Auditoría de la cadena de Testcontainers** antes del primer deploy~~ · resuelto: `npm audit --audit-level=low` corrió en vivo contra el registro público en los tres workspaces (raíz, `api/`, `web/`) sin vulnerabilidades. Repetir inmediatamente antes del deploy como gate final del CI.
+- **Aplicar `0002_rol_app.sql` en el entorno de despliegue** · falta ejecutarla con el usuario admin y rotar `PGUSER` de la app a `feria_andina_app` con contraseña provista por el gestor de secretos. Hasta entonces, el endurecimiento del rol está codificado pero no aplicado.
+- **Configurar `CONFIAR_EN_PROXY` y `PG_SSL=verify-full` en el entorno real** · los valores por defecto siguen siendo "sin proxy" y "sin TLS" para no romper dev/tests; hay que fijarlos en el deploy concreto (número exacto de saltos según topología del reverse-proxy, cert válido para la base).
