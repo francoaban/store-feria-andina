@@ -50,6 +50,24 @@ function precioDeFila(fila: FilaProductoBloqueada): number {
 }
 
 /**
+ * Devuelve la fila bloqueada o lanza: la ausencia aquí es un bug interno
+ * (la validación previa ya habría rechazado al productoId con `SinStock`).
+ * Disfrazarlo de `SinStock` ocultaría el error real detrás de un 409.
+ */
+function filaBloqueadaDe(
+  productos: Map<number, FilaProductoBloqueada>,
+  productoId: number,
+): FilaProductoBloqueada {
+  const fila = productos.get(productoId);
+  if (!fila) {
+    throw new Error(
+      `Invariante violada: el producto ${productoId} no está en el set bloqueado por bloquearProductos.`,
+    );
+  }
+  return fila;
+}
+
+/**
  * Crea un pedido en una transacción. Lanza `SinStock` si no alcanza el stock
  * de alguna línea; en ese caso no se descuenta nada ni se persiste el pedido.
  *
@@ -90,14 +108,12 @@ export async function crearPedido(datos: {
     }
 
     // Armar las líneas de la respuesta con el precio vigente en la base.
-    const lineas: LineaPedido[] = items.map((item) => {
-      const fila = productos.get(item.productoId);
-      if (!fila) {
-        // No debería ocurrir: `bloquearProductos` ya cubrió este id.
-        throw new SinStock(item.productoId, 0, item.cantidad);
-      }
-      return armarLinea(item, precioDeFila(fila));
-    });
+    // En este punto la validación previa garantiza que `productos` tiene fila
+    // para cada productoId; si no la tuviera sería un bug interno, no un
+    // SinStock, por eso `filaBloqueadaDe` lanza Error en vez de disfrazarlo.
+    const lineas: LineaPedido[] = items.map((item) =>
+      armarLinea(item, precioDeFila(filaBloqueadaDe(productos, item.productoId))),
+    );
 
     const total = lineas.reduce((acc, linea) => acc + linea.total, 0);
 
