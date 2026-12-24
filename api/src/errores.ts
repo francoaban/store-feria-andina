@@ -1,6 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import { registrar } from './registro.ts';
 
+/** Mensaje fijo del 404: evita reflejar input del atacante en la respuesta. */
+const MENSAJE_RUTA_NO_ENCONTRADA = 'No existe el recurso solicitado.';
+
 /** Error esperado: su código y mensaje se envían tal cual al cliente. */
 export class ErrorHttp extends Error {
   readonly status: number;
@@ -53,8 +56,18 @@ function aErrorHttp(error: unknown): ErrorHttp | null {
   return null;
 }
 
+/**
+ * OWASP A03:2025 Injection (reflected content).
+ * Antes se devolvía `No existe ${pedido.method} ${pedido.path}` con el método
+ * y la path del atacante embebidos en la respuesta. Aun con Content-Type JSON
+ * y CSP estricta, ese texto se termina consumiendo en logs agregados, Slack o
+ * dashboards HTML donde podría ejecutarse, y permite envenenar logs con
+ * saltos de línea o secuencias de escape. El detalle útil para diagnóstico
+ * queda sólo en el log interno vía `registrar`.
+ */
 export function manejarRutaInexistente(pedido: Request, _respuesta: Response, siguiente: NextFunction) {
-  siguiente(new ErrorHttp(404, 'RUTA_NO_ENCONTRADA', `No existe ${pedido.method} ${pedido.path}.`));
+  registrar('info', 'Ruta no encontrada', { metodo: pedido.method, ruta: pedido.originalUrl });
+  siguiente(new ErrorHttp(404, 'RUTA_NO_ENCONTRADA', MENSAJE_RUTA_NO_ENCONTRADA));
 }
 
 /** Middleware final: responde siempre en JSON y nunca expone el stack ni detalles internos. */

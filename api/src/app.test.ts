@@ -157,6 +157,22 @@ describe('endurecimiento', () => {
     assert.equal(cuerpo.error.codigo, 'RUTA_NO_ENCONTRADA');
   });
 
+  // Regresión · OWASP A03:2025 Injection (reflected content).
+  // Antes del fix, el 404 reflejaba crudo `${method} ${path}` del pedido en el
+  // cuerpo de la respuesta. No era XSS directo (Content-Type JSON + CSP), pero
+  // sí reflejaba input controlado por el atacante en un canal que después se
+  // consume en logs o paneles HTML; además permite envenenar logs con saltos
+  // de línea o secuencias de escape embebidas en el path.
+  it('el 404 no refleja la path controlada por el atacante en el cuerpo', async () => {
+    const atacante = '/eval(alert(1))--xss--';
+    const respuesta = await cliente.get(atacante);
+
+    assert.equal(respuesta.status, 404);
+    const cuerpo = respuesta.body as CuerpoError;
+    assert.equal(cuerpo.error.codigo, 'RUTA_NO_ENCONTRADA');
+    assert.doesNotMatch(cuerpo.error.mensaje, /eval|xss|alert|--/);
+  });
+
   it('envía encabezados de seguridad y oculta X-Powered-By', async () => {
     const respuesta = await cliente.get('/productos?cooperativaId=1');
 
