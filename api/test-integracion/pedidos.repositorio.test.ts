@@ -4,7 +4,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import pg from 'pg';
 import { migrar } from '../src/migrador.ts';
 import { crearPedido } from '../src/pedidos/pedidos.repositorio.ts';
-import { SinStock } from '../src/pedidos/pedidos.rutas.ts';
+import { SinStock } from '../src/pedidos/pedidos.dominio.ts';
 
 /**
  * Levanta un Postgres real en Docker y corre el repositorio contra él.

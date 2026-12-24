@@ -8,7 +8,7 @@ import {
   SinStock,
   type DependenciasPedidos,
   type Pedido,
-} from './pedidos.rutas.ts';
+} from './pedidos.dominio.ts';
 
 /** Limitador no-op: los tests no contestan peticiones por IP. */
 const sinLimitar: DependenciasApp['limitador'] = (_pedido, _respuesta, siguiente) => siguiente();

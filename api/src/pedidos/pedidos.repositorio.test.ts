@@ -3,7 +3,7 @@ import { describe, it, type TestContext } from 'node:test';
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { pool } from '../db.ts';
 import { crearPedido } from './pedidos.repositorio.ts';
-import { SinStock } from './pedidos.rutas.ts';
+import { SinStock } from './pedidos.dominio.ts';
 
 interface LlamadaQuery {
   sql: string;

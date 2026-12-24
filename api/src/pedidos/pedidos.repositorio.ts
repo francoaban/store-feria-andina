@@ -6,7 +6,7 @@ import {
   type ItemPedido,
   type LineaPedido,
   type Pedido,
-} from './pedidos.rutas.ts';
+} from './pedidos.dominio.ts';
 
 interface FilaProductoBloqueada {
   id: number;

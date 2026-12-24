@@ -2,7 +2,8 @@ import express, { type RequestHandler } from 'express';
 import { manejarErrores, manejarRutaInexistente } from './errores.ts';
 import { crearLimitador } from './limitador.ts';
 import { crearPedido as crearPedidoEnLaBase } from './pedidos/pedidos.repositorio.ts';
-import { crearRutasPedidos, type DependenciasPedidos } from './pedidos/pedidos.rutas.ts';
+import type { DependenciasPedidos } from './pedidos/pedidos.dominio.ts';
+import { crearRutasPedidos } from './pedidos/pedidos.rutas.ts';
 import { crearRutasProductos, type DependenciasProductos } from './productos/productos.rutas.ts';
 import { encabezadosDeSeguridad } from './seguridad.ts';
 
