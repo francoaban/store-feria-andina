@@ -25,14 +25,16 @@ describe('calcularDescuento · umbral de 10 unidades (inclusivo)', () => {
 });
 
 describe('calcularDescuento · forma del resultado', () => {
-  it('con descuento, subtotal - montoDescuento === total', () => {
-    for (const cantidad of [10, 11, 50, 100]) {
+  // Cada cantidad arranca su propio `it`: un fallo en una no corta las demás
+  // y el reporter lista el caso puntual sin tener que leer el mensaje.
+  for (const cantidad of [10, 11, 50, 100]) {
+    it(`con descuento (cantidad=${cantidad}): subtotal - montoDescuento === total`, () => {
       const r = calcularDescuento(cantidad, 100);
-      assert.equal(r.subtotal - r.montoDescuento, r.total, `falló con cantidad=${cantidad}`);
-      assert.ok(r.montoDescuento >= 0, `descuento negativo con cantidad=${cantidad}`);
-      assert.ok(r.total >= 0, `total negativo con cantidad=${cantidad}`);
-    }
-  });
+      assert.equal(r.subtotal - r.montoDescuento, r.total);
+      assert.ok(r.montoDescuento >= 0, 'montoDescuento no debe ser negativo');
+      assert.ok(r.total >= 0, 'total no debe ser negativo');
+    });
+  }
 
   it('sin descuento, subtotal === total y montoDescuento === 0', () => {
     const r = calcularDescuento(9, 500);
@@ -115,6 +117,55 @@ describe('calcularDescuento · entradas inválidas', () => {
       );
     });
   }
+});
+
+describe('calcularDescuento · casos borde numéricos', () => {
+  it('trata -0 en cantidad como cero (sin descuento, todo en cero)', () => {
+    // -0 pasa Number.isInteger y no es negativo (-0 >= 0 es true), por lo que
+    // la validación lo acepta; el cálculo debe producir el mismo vacío que 0.
+    assert.deepEqual(
+      calcularDescuento(-0, 100),
+      { subtotal: 0, montoDescuento: 0, total: 0, porcentaje: 0 },
+    );
+  });
+
+  it('trata -0 en precioUnitario como cero (cantidad ≥ 10 no dispara descuento)', () => {
+    assert.deepEqual(
+      calcularDescuento(10, -0),
+      { subtotal: 0, montoDescuento: 0, total: 0, porcentaje: 0 },
+    );
+  });
+
+  it('aplica descuento a una cantidad muy grande sin perder la invariante', () => {
+    // 1_000_000 unidades a $1234.56 produce montos con 8+ dígitos enteros;
+    // la propiedad clave es que subtotal - montoDescuento === total tras el
+    // redondeo a dos decimales, no un valor literal.
+    const r = calcularDescuento(1_000_000, 1234.56);
+    assert.equal(r.porcentaje, 10);
+    assert.equal(redondearMonto(r.subtotal - r.montoDescuento), r.total);
+    assert.ok(Number.isFinite(r.subtotal));
+    assert.ok(Number.isFinite(r.montoDescuento));
+    assert.ok(Number.isFinite(r.total));
+  });
+
+  it('redondea precios con más de dos decimales en el subtotal y en el descuento', () => {
+    // 1 × 1.235 → 1.235 → 1.24 tras redondear el subtotal; sin descuento porque
+    // la cantidad está bajo el umbral.
+    assert.deepEqual(
+      calcularDescuento(1, 1.235),
+      { subtotal: 1.24, montoDescuento: 0, total: 1.24, porcentaje: 0 },
+    );
+  });
+
+  it('redondea precios con más de dos decimales cuando se aplica el 10 %', () => {
+    // 10 × 1.2345 = 12.345 → subtotal 12.35; descuento 10 % = 1.2345 → 1.23;
+    // total = 12.35 - 1.23 = 11.12 (redondeado).
+    const r = calcularDescuento(10, 1.2345);
+    assert.equal(r.subtotal, 12.35);
+    assert.equal(r.montoDescuento, 1.23);
+    assert.equal(r.total, 11.12);
+    assert.equal(r.porcentaje, 10);
+  });
 });
 
 describe('redondearMonto', () => {

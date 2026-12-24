@@ -11,11 +11,21 @@ export const LIMITE_CUERPO = '100kb';
 export interface DependenciasApp extends Partial<DependenciasProductos>, Partial<DependenciasPedidos> {
   /** Permite reemplazar el limitador en los tests que no quieren contar peticiones. */
   limitador?: RequestHandler;
+  /**
+   * Valor para `app.set('trust proxy', ...)`. En producción se espera un número
+   * de saltos conocido (el de proxys propios); nunca `true`, porque permite
+   * falsificar `X-Forwarded-For` y saltear el rate-limiter.
+   */
+  confiarEnProxy?: number | string | false;
 }
 
 /** Arma la aplicación sin abrir el puerto, así se puede probar con `app.listen(0)`. */
 export function crearApp(dependencias: DependenciasApp = {}) {
   const app = express();
+
+  if (dependencias.confiarEnProxy !== undefined && dependencias.confiarEnProxy !== false) {
+    app.set('trust proxy', dependencias.confiarEnProxy);
+  }
 
   app.disable('x-powered-by');
   app.use(encabezadosDeSeguridad);
