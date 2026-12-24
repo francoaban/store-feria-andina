@@ -1,6 +1,6 @@
 # Bitácora M4 · Calidad antes del deploy
 
-Última actualización: 2026-12-24 (tarde: +2 refactors sobre `pedidos` con commits propios).
+Última actualización: 2026-12-24 (tarde: +2 refactors sobre `pedidos` con commits propios y un fix de seguridad A03:2025 con test de regresión).
 
 ## Alcance
 M4 cierra la calidad previa al deploy del catálogo y suma el primer flujo de
@@ -124,9 +124,26 @@ caso vacío (idempotencia del runner).
   | —   | Dos pedidos concurrentes por el último stock nunca pueden ganar los dos. | `FOR UPDATE` ordenado por id + `CHECK (stock >= 0)` (verificado en integración) |
 
   I15–I16 ya están reflejadas en `THREAT-MODEL.md` §S3.
-- **OWASP Top 10:2025**: sin hallazgos nuevos. La API sigue exponiendo solo
-  catálogo público + creación de pedidos sin autenticación (no hay cuentas ni
-  pagos aún); el modelo de amenazas explícitamente deja auth fuera.
+- **OWASP Top 10:2025 · hallazgo cerrado:** [api/src/errores.ts](../api/src/errores.ts) en `manejarRutaInexistente` devolvía
+  `No existe ${pedido.method} ${pedido.path}` en el cuerpo JSON del 404, reflejando
+  input atacante en la respuesta. Aun con `Content-Type: application/json` y CSP
+  estricta, el texto se consume después en logs agregados, Slack o paneles HTML
+  donde la reflexión sí puede ejecutarse; también permitía **log injection** vía
+  `%0D%0A` embebidos en la URL.
+
+  | Dato | Valor |
+  |---|---|
+  | Categoría OWASP | **A03:2025 Injection (reflected content / log injection)** |
+  | Severidad | Baja-media (defensa en profundidad: no explotable directo, pero sí en sinks downstream y envenenamiento de logs) |
+  | Fix | Mensaje fijo `"No existe el recurso solicitado."` en la respuesta; `method` y `originalUrl` quedan sólo en el log vía `registrar('info', 'Ruta no encontrada', ...)` como campos estructurados, no concatenados |
+  | Commit | `f6b2c81` `fix(seguridad): no reflejar method/path del pedido en el 404` |
+  | Test de regresión | [api/src/app.test.ts](../api/src/app.test.ts) · `endurecimiento > el 404 no refleja la path controlada por el atacante en el cuerpo` |
+  | Antes del fix | `AssertionError: The input was expected to not match /eval\|xss\|alert\|--/` (el mensaje contenía literalmente `/eval(alert(1))--xss--`) |
+  | Después del fix | ✔ verde; suite completa 83/83 (incluye el test nuevo) |
+
+  Quedan como no-explotables en este audit: el resto de la API ya expone sólo
+  catálogo público + creación de pedidos sin auth (el threat model explícita
+  que auth está fuera de alcance).
 - **Endurecimiento pre-deploy aplicado en esta iteración:**
 
   | Capa | Cambio | Archivo |
