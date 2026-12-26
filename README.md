@@ -15,11 +15,14 @@ El repositorio es un workspace de npm que agrupa `web` y `api`.
 npm install
 ```
 
-Para tener datos de prueba, creá la base y cargá el esquema (tablas `cooperativas` y `productos` con tres productos de ejemplo):
+Creá la base vacía y aplicá las migraciones (crean las tablas y, en `0001_init.sql`, cargan tres productos de ejemplo):
 
 ```bash
-psql -d feria_andina -f api/schema.sql
+createdb feria_andina
+npm --prefix api run migrate
 ```
+
+Las migraciones viven en [`api/migrations/`](api/migrations/) como archivos `NNNN_nombre.sql` y se aplican en orden; la tabla `migraciones` registra las ya corridas, así `npm run migrate` es idempotente.
 
 ## Comandos
 
@@ -29,6 +32,8 @@ psql -d feria_andina -f api/schema.sql
 | `npm run dev:api`   | Levanta la API en modo desarrollo (requiere `api/.env`) |
 | `npm run build`     | Compila el front end                        |
 | `npm test`          | Corre los tests (Vitest en `web`, `node --test` en `api`) |
+| `npm --prefix api run test:integration` | Levanta un Postgres real en Docker (Testcontainers) y corre los tests de integración |
+| `npm --prefix api run migrate` | Aplica las migraciones pendientes contra la base configurada |
 | `npm run typecheck` | Verifica los tipos de `web` y `api`         |
 | `npm run lint`      | Corre ESLint en todo el repositorio         |
 

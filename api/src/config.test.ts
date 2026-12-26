@@ -3,14 +3,21 @@ import { describe, it } from 'node:test';
 import { leerConfiguracion } from './config.ts';
 
 describe('leerConfiguracion', () => {
-  it('usa el puerto 3000 si no se define PUERTO', () => {
-    assert.deepEqual(leerConfiguracion({}), { puerto: 3000, esProduccion: false });
+  it('usa los valores por defecto si el entorno está vacío', () => {
+    assert.deepEqual(leerConfiguracion({}), {
+      puerto: 3000,
+      esProduccion: false,
+      confiarEnProxy: false,
+      pgSsl: false,
+    });
   });
 
   it('lee PUERTO y NODE_ENV', () => {
     assert.deepEqual(leerConfiguracion({ PUERTO: '8080', NODE_ENV: 'production' }), {
       puerto: 8080,
       esProduccion: true,
+      confiarEnProxy: false,
+      pgSsl: false,
     });
   });
 
@@ -19,4 +26,21 @@ describe('leerConfiguracion', () => {
       assert.throws(() => leerConfiguracion({ PUERTO: invalido }), /PUERTO inválido/);
     });
   }
+
+  it('lee CONFIAR_EN_PROXY como número de saltos', () => {
+    assert.equal(leerConfiguracion({ CONFIAR_EN_PROXY: '1' }).confiarEnProxy, 1);
+  });
+
+  it('lee CONFIAR_EN_PROXY como string de IPs', () => {
+    assert.equal(leerConfiguracion({ CONFIAR_EN_PROXY: 'loopback' }).confiarEnProxy, 'loopback');
+  });
+
+  it('acepta PG_SSL=require y PG_SSL=verify-full', () => {
+    assert.deepEqual(leerConfiguracion({ PG_SSL: 'require' }).pgSsl, { rejectUnauthorized: false });
+    assert.deepEqual(leerConfiguracion({ PG_SSL: 'verify-full' }).pgSsl, { rejectUnauthorized: true });
+  });
+
+  it('rechaza PG_SSL con valores desconocidos', () => {
+    assert.throws(() => leerConfiguracion({ PG_SSL: 'quizas' }), /PG_SSL inválido/);
+  });
 });

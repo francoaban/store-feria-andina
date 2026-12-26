@@ -156,3 +156,42 @@ Para evitar refactorizaciones innecesarias:
 - **No hace falta un framework CSS**: el sistema actual de variables CSS y clases tipo BEM alcanza y tiene personalidad propia.
 - **No hace falta ruteo todavía**: se justifica cuando exista una página de detalle o de checkout.
 - **La cobertura del 100 % no debe convertirse en una meta en sí misma**: lo que importa es probar comportamiento.
+
+## 7. Estado al 2026-12-22 (delta sobre este audit)
+
+Este documento es el audit inicial del proyecto y se preserva como foto fija.
+Tras los milestones M3 y M4, varias afirmaciones del §3–§4 ya no describen el
+código actual. La tabla siguiente lista cada afirmación desactualizada, su
+estado hoy y a dónde ir por el detalle; para la lista completa de entregables
+de M4 ver [`docs/bitacora-m4.md`](../bitacora-m4.md).
+
+| Afirmación del audit (§) | Estado actual | Referencia |
+|---|---|---|
+| §3 Árbol: `api/schema.sql` + `api/src/{index,db,productos}.ts` | Se sumaron `api/src/pedidos/` (ruta, repositorio y descuentos), `api/src/{app,config,errores,limitador,seguridad,registro,migrador,migrador.cli}.ts`, `api/migrations/0001_init.sql`, `api/test-integracion/` | `api/src/`, `api/migrations/`, `api/test-integracion/` |
+| §3 Árbol: `web/src/catalogo/ListaProductos` + restos de la plantilla de Vite en la raíz | `ListaProductos` reemplazado por `Catalogo` + `TarjetaProducto`; restos de plantilla eliminados | `web/src/catalogo/`, commit `80cf1ec` |
+| §4.2 "Tres archivos: `index.ts`, `db.ts`, `productos.ts`" | Back en capas: ruta por recurso, repositorio con SQL parametrizado, manejo de errores, limitador, seguridad, logger y config aislados | `api/src/app.ts` + subcarpetas por recurso |
+| §4.2 "No hay capas: el SQL vive en el handler" | Separación ruta/repositorio con inyección de dependencia; la ruta no conoce `pg` | `api/src/pedidos/pedidos.rutas.ts`, `api/src/pedidos/pedidos.repositorio.ts` |
+| §4.2 "Puerto fijo (3000), sin configuración por entorno" | `leerConfiguracion()` toma `PUERTO` del entorno con validación | `api/src/config.ts`, `api/src/config.test.ts` |
+| §4.2 "Sin middleware de errores: devuelve el stack trace en HTML" | `manejarErrores` responde siempre en JSON, mapea códigos (`ERROR_INTERNO`, `JSON_INVALIDO`, `CUERPO_DEMASIADO_GRANDE`, `RUTA_NO_ENCONTRADA`, `SIN_STOCK`, `PEDIDO_INVALIDO`) y no fuga stack | `api/src/errores.ts`, `api/src/app.test.ts` |
+| §4.2 "Sin listener `pool.on('error')`: el proceso se cae" | Listener registrado; el pool descarta la conexión rota y abre otra | `api/src/db.ts` |
+| §4.2 "`precio` NUMERIC tipado como `number` en el front" | Conversión explícita en `aProductoDto` con validación de `Number.isFinite`; tipada y testeada | `api/src/productos/productos.repositorio.ts`, `productos.repositorio.test.ts` |
+| §4.2 "Sin tests en `api/` y sin script `test`" | `npm --prefix api test` corre 73 unitarios; suite de integración aparte con Testcontainers (`test:integration`) | `api/package.json`, `api/src/**/*.test.ts`, `api/test-integracion/` |
+| §4.2 "Sin migraciones: `schema.sql` es un script único" | Migraciones numeradas con runner propio (transacción por archivo, registro `migraciones`, patrón `NNNN_nombre.sql`) | `api/migrations/`, `api/src/migrador.ts`, `migrador.cli.ts`, `migrador.test.ts` |
+| §4 General: catálogo sin paginación ni límite de peticiones | `GET /productos` paginado (`pagina`, `porPagina` con cotas), `express-rate-limit` por IP | `api/src/productos/productos.rutas.ts`, `api/src/limitador.ts` |
+| §4 General: no hay flujo de pedidos | `POST /pedidos` con validación, transacción con `SELECT … FOR UPDATE`, `SinStock → 409`, tablas `pedidos` y `pedido_lineas` | `api/src/pedidos/*`, `api/migrations/0001_init.sql` |
+
+### Lo que sí sigue vigente del audit
+
+- El §4.1 (front) y el §5 (hallazgos del front) se mantienen en pie salvo por
+  el reemplazo de `ListaProductos`; las deudas de UX, ruteo y persistencia del
+  carrito no se tocaron en M3/M4.
+- §6 "Lo que NO es un problema" sigue vigente completo.
+- La observación sobre `node --watch` y la falta de `engines` o script `start`
+  para producción no se resolvió.
+
+### Lo que este delta no cubre
+
+- Deploy real (rol mínimo de BD, `trust proxy`, TLS): pendientes listados en
+  [`docs/bitacora-m4.md`](../bitacora-m4.md) §Seguridad, no son código.
+- Casos borde de `calcularDescuento` todavía sin test (`-0`, cantidades
+  enormes, precios con más de dos decimales): ídem bitácora §Tests.

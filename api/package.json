@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=.env --watch src/index.ts",
+    "migrate": "node --env-file=.env src/migrador.cli.ts",
     "test": "node --test \"src/**/*.test.ts\"",
+    "test:integration": "node --test \"test-integracion/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -14,6 +16,7 @@
     "pg": "^8.0.0"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/pg": "^8.0.0",

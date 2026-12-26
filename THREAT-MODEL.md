@@ -6,7 +6,7 @@ Feria Andina es una tienda web para una cooperativa de artesanos del noroeste ar
 
 ## Principals
 - P1 Visitante anónimo: controla URL, query string, cuerpo y encabezados HTTP hacia `/api/*` (vía proxy Vite en dev o reverse-proxy en prod), y todo lo que el browser envía al front estático. Trusted for: nada.
-- P2 Operador de la cooperativa: controla variables de entorno (`api/.env`), `schema.sql`, migraciones y despliegue. Trusted for: todo (configuración DB, feature flags, pipeline).
+- P2 Operador de la cooperativa: controla variables de entorno (`api/.env`), las migraciones en `api/migrations/` y el despliegue. Trusted for: todo (configuración DB, feature flags, pipeline).
 - P3 Base de datos PostgreSQL local: controlada por P2. Trusted for: la integridad y disponibilidad de los datos que el API consulta.
 
 ## Assets
@@ -62,11 +62,13 @@ Feria Andina es una tienda web para una cooperativa de artesanos del noroeste ar
   - I8 La UI renderiza todos los strings de producto como texto React (no `dangerouslySetInnerHTML`, no `innerHTML` manual). Enforced: `web/src/catalogo/TarjetaProducto.tsx`, `web/src/catalogo/Catalogo.tsx`.
 
 ### S3 Esquema y migraciones
-- paths: `api/schema.sql`
-- reached by: P2 (ejecuta `psql -f schema.sql`)
+- paths: `api/migrations/*.sql`, `api/src/migrador.ts`, `api/src/migrador.cli.ts`
+- reached by: P2 (ejecuta `npm --prefix api run migrate`)
 - input: SQL confiable escrito por el repo.
 - invariants:
-  - I9 `productos.precio ≥ 0`, `productos.stock ≥ 0`, `productos.cooperativa_id NOT NULL REFERENCES cooperativas(id)`. Enforced: `api/schema.sql` constraints.
+  - I9 `productos.precio ≥ 0`, `productos.stock ≥ 0`, `productos.cooperativa_id NOT NULL REFERENCES cooperativas(id)`. Enforced: `api/migrations/0001_init.sql` constraints.
+  - I15 Toda migración corre dentro de una transacción individual: si su SQL falla, la tabla `migraciones` no la registra y ningún cambio se persiste. Enforced: `api/src/migrador.ts` `migrar` (BEGIN/COMMIT/ROLLBACK por archivo).
+  - I16 `migraciones.nombre` es `PRIMARY KEY`, y el runner solo acepta nombres `NNNN_nombre.sql`: aplicar dos veces el mismo archivo es un no-op. Enforced: `api/src/migrador.ts` `PATRON_ARCHIVO` + `0001_init.sql` registro.
 
 ### S4 Config y toolchain
 - paths: `api/.env.example`, `api/package.json`, `api/tsconfig.json`, `web/vite.config.ts`, `web/package.json`, `web/tsconfig.json`
