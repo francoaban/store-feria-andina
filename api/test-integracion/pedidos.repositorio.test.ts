@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import { migrar } from '../src/migrador.ts';
 import { crearPedido } from '../src/pedidos/pedidos.repositorio.ts';
 import { SinStock } from '../src/pedidos/pedidos.dominio.ts';
+
+/** Stock inicial sembrado para cada test. `beforeEach` lo restaura. */
+const STOCK_INICIAL: ReadonlyArray<{ id: number; stock: number }> = [
+  { id: 101, stock: 5 },
+  { id: 102, stock: 20 },
+];
 
 /**
  * Levanta un Postgres real en Docker y corre el repositorio contra él.
@@ -20,10 +26,16 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
 
   before(async () => {
     try {
-      contenedor = await new PostgreSqlContainer('postgres:16-alpine').start();
+      contenedor = await new PostgreSqlContainer('postgres:16-alpine')
+        .withStartupTimeout(120_000)
+        .start();
     } catch (error) {
-      // Docker no disponible: no es un fallo, es un entorno sin la capability.
-      console.warn(`[skip] Docker no disponible: ${(error as Error).message}`);
+      const mensaje = (error as Error).message;
+      const esFaltaDocker = /container runtime|docker/i.test(mensaje);
+      // En CI (GitHub Actions setea CI=true) cualquier fallo rompe el job:
+      // un suite "verde por skip" por un bug real nos daría falsa confianza.
+      if (!esFaltaDocker || process.env.CI === 'true') throw error;
+      console.warn(`[skip] Docker no disponible: ${mensaje}`);
       return;
     }
 
@@ -33,9 +45,8 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
     process.env.PGPASSWORD = contenedor.getPassword();
     process.env.PGDATABASE = contenedor.getDatabase();
 
-    // El pool de la app lee las PG* al importarse. Como el import de
-    // `db.ts` ya ocurrió por `migrador.ts`, lo que aplicamos acá es
-    // acoplar el pool recién inicializado con el contenedor levantado.
+    // El pool de pg lee las PG* al abrir conexión (no al construirse), así que
+    // basta con que estén seteadas antes del primer `migrar`/`query`.
     const { pool: poolDeLaApp } = await import('../src/db.ts');
     pool = poolDeLaApp;
 
@@ -45,6 +56,21 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
       `INSERT INTO productos (id, nombre, categoria, precio, stock, cooperativa_id) VALUES
          (101, 'Test Poncho', 'Textiles', 1000, 5,  1),
          (102, 'Test Olla',   'Cerámica', 500,  20, 1)`,
+    );
+  });
+
+  // Cada test parte de un estado limpio: sin pedidos previos y con el stock
+  // inicial de los dos productos semilla. Así ningún test depende del orden
+  // ni de los efectos del anterior.
+  beforeEach(async () => {
+    if (!contenedor) return;
+    await pool.query('TRUNCATE pedidos, pedido_lineas RESTART IDENTITY CASCADE');
+    await pool.query(
+      `UPDATE productos AS p
+          SET stock = v.stock
+         FROM (VALUES ($1::int, $2::int), ($3::int, $4::int)) AS v(id, stock)
+        WHERE p.id = v.id`,
+      [STOCK_INICIAL[0].id, STOCK_INICIAL[0].stock, STOCK_INICIAL[1].id, STOCK_INICIAL[1].stock],
     );
   });
 
@@ -120,8 +146,8 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
     const { rows: stock } = await pool.query<{ stock: number }>(
       'SELECT stock FROM productos WHERE id IN (101, 102) ORDER BY id',
     );
-    assert.equal(stock[0].stock, 5,  'stock de 101 intacto');
-    assert.equal(stock[1].stock, 10, 'stock de 102 intacto (ya se habían descontado 10 del test anterior)');
+    assert.equal(stock[0].stock, 5,  'stock de 101 intacto tras el ROLLBACK');
+    assert.equal(stock[1].stock, 20, 'stock de 102 intacto tras el ROLLBACK');
   });
 
   it('respeta el CHECK de stock no negativo bajo pedidos concurrentes', async (contexto) => {
