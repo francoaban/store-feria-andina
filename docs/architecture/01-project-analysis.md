@@ -187,7 +187,9 @@ de M4 ver [`docs/bitacora-m4.md`](../bitacora-m4.md).
   carrito no se tocaron en M3/M4.
 - §6 "Lo que NO es un problema" sigue vigente completo.
 - La observación sobre `node --watch` y la falta de `engines` o script `start`
-  para producción no se resolvió.
+  para producción: `engines.node >= 24.0.0` quedó fijado en el `package.json`
+  raíz junto con el bump a Node 24 (2026-12-27); el script `start` para
+  producción sigue pendiente.
 
 ### Lo que este delta no cubre
 

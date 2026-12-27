@@ -1,11 +1,11 @@
 -- Rol mínimo para la aplicación Feria Andina en producción.
 -- Pensado para ejecutarse con un superusuario (o el owner del esquema) UNA sola vez
--- después de aplicar 0001_init.sql. No se corre en el flujo de migraciones automáticas
+-- después de aplicar las migraciones. No se corre en el flujo de migraciones automáticas
 -- porque crea un rol a nivel clúster.
 --
 -- Uso:
 --   psql "$ADMIN_DATABASE_URL" -v app_password="'cambiar-en-deploy'" \
---        -f api/migrations/0002_rol_app.sql
+--        -f api/scripts/crear_rol_app.sql
 --
 -- La app debe conectarse con PGUSER=feria_andina_app y esta contraseña.
 -- El usuario que corre las migraciones (DDL) sigue siendo distinto.

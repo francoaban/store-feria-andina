@@ -9,6 +9,8 @@ import {
   type DependenciasPedidos,
   type Pedido,
 } from './pedidos.dominio.ts';
+import { redondearMonto } from './descuentos.ts';
+import { calcularEnvio } from './envio.ts';
 
 /** Limitador no-op: los tests no contestan peticiones por IP. */
 const sinLimitar: DependenciasApp['limitador'] = (_pedido, _respuesta, siguiente) => siguiente();
@@ -45,8 +47,10 @@ function crearBaseDePrueba() {
       return armarLinea(item, fila.precio);
     });
 
-    const total = lineas.reduce((acc, linea) => acc + linea.total, 0);
-    return { id: siguienteIdPedido++, cooperativaId, lineas, total };
+    const subtotal = redondearMonto(lineas.reduce((acc, linea) => acc + linea.total, 0));
+    const envio = calcularEnvio(subtotal);
+    const total = redondearMonto(subtotal + envio.costo);
+    return { id: siguienteIdPedido++, cooperativaId, lineas, subtotal, costoEnvio: envio.costo, total };
   };
 
   return {
@@ -71,7 +75,20 @@ describe('POST /pedidos', () => {
     base.sembrar([
       { id: 1, precio: 1000, stock: 5 },
       { id: 2, precio: 500, stock: 20 },
+      { id: 3, precio: 0,    stock: 10 }, // producto con precio 0 (regalo / promo)
     ]);
+  });
+
+  it('201 con envío gratis cuando el subtotal es 0 (producto con precio 0)', async () => {
+    const respuesta = await cliente
+      .post('/pedidos')
+      .send({ cooperativaId: 1, items: [{ productoId: 3, cantidad: 1 }] });
+
+    assert.equal(respuesta.status, 201);
+    const cuerpo = respuesta.body as Pedido;
+    assert.equal(cuerpo.subtotal, 0);
+    assert.equal(cuerpo.costoEnvio, 0, 'subtotal 0 no paga envío');
+    assert.equal(cuerpo.total, 0);
   });
 
   it('201 con el pedido creado para un cuerpo válido y descuenta stock', async () => {
@@ -89,10 +106,12 @@ describe('POST /pedidos', () => {
     assert.equal(linea.cantidad, 10);
     assert.equal(linea.precioUnitario, 500);
     assert.equal(linea.subtotal, 5000);
-    assert.equal(linea.montoDescuento, 500);
-    assert.equal(linea.total, 4500);
-    assert.equal(linea.porcentaje, 10);
-    assert.equal(cuerpo.total, 4500);
+    assert.equal(linea.montoDescuento, 250);
+    assert.equal(linea.total, 4750);
+    assert.equal(linea.porcentaje, 5);
+    assert.equal(cuerpo.subtotal, 4750);
+    assert.equal(cuerpo.costoEnvio, 5000, 'subtotal < $50.000 paga envío');
+    assert.equal(cuerpo.total, 9750);
 
     assert.equal(base.stockDe(2), 10, 'el stock se descuenta con el pedido confirmado');
   });

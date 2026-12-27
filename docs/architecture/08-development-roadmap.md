@@ -88,7 +88,7 @@ Complejidad: **S** (< 2 h) · **M** (medio día) · **L** (1–2 días) · **XL*
 
 ### P1-07 · Integración continua
 - **Problema:** no hay CI.
-- **Solución:** `.github/workflows/ci.yml` con lint, typecheck, test, build y audit, y un servicio Postgres para la API (ver 06 §6). Fijar `engines.node >= 22.18`.
+- **Solución:** `.github/workflows/ci.yml` con lint, typecheck, test, build y audit, y un servicio Postgres para la API (ver 06 §6). Fijar `engines.node >= 24.0.0`.
 - **Dependencias:** P1-01, P1-05. **Complejidad:** M.
 - **Criterios de aceptación:** un PR con un test roto queda en rojo. Un PR correcto queda en verde.
 

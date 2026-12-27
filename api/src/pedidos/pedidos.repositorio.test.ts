@@ -94,8 +94,17 @@ describe('crearPedido · camino feliz', () => {
     assert.equal(pedido.cooperativaId, 1);
     assert.equal(pedido.lineas.length, 1);
     assert.equal(pedido.lineas[0].precioUnitario, 500);
-    assert.equal(pedido.lineas[0].total, 4500); // 10 × 500 con 10 % off
-    assert.equal(pedido.total, 4500);
+    assert.equal(pedido.lineas[0].total, 4750); // 10 × 500 con 5 % off
+    // subtotal 4750 < $50.000 ⇒ envío $5000 ⇒ total 9750.
+    assert.equal(pedido.subtotal, 4750);
+    assert.equal(pedido.costoEnvio, 5000);
+    assert.equal(pedido.total, 9750);
+
+    // El INSERT INTO pedidos persiste total y costo_envio con placeholders.
+    const insertPedido = falso.llamadas.find((l) => l.sql.trim().startsWith('INSERT INTO pedidos'));
+    assert.ok(insertPedido, 'se emitió el INSERT INTO pedidos');
+    assert.deepEqual(insertPedido.valores, [1, 9750, 5000]); // cooperativaId, total, costoEnvio
+
     assert.equal(falso.liberado, true);
   });
 
