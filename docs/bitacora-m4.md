@@ -1,6 +1,6 @@
 # Bitácora M4 · Calidad antes del deploy
 
-Última actualización: 2026-12-27 (fix del envío con subtotal 0 tras la code review de los cambios de 2026-12-26).
+Última actualización: 2026-12-27 (fix del envío con subtotal 0 tras la code review de los cambios de 2026-12-26; bump a Node 24 con `engines` fijado y `.nvmrc`).
 
 ## Alcance
 M4 cierra la calidad previa al deploy del catálogo y suma el primer flujo de
@@ -10,9 +10,16 @@ auditoría de seguridad. Todo el SQL del dominio va parametrizado (AGENTS.md).
 
 ## Cambios 2026-12-26
 
+### Node 24 como runtime mínimo
+`engines.node >= 24.0.0` queda fijado en el `package.json` raíz y `.nvmrc`
+contiene `24`. El workflow de CI usa `node-version: 24`. Motivación: la
+versión actual de desarrollo (`v24.18.0`) ya trae estable el stripping nativo
+de TypeScript (`node --watch`, `node --test` sobre `.ts`) de los que el
+proyecto depende sin bundler.
+
 ### CI en GitHub Actions
 Nuevo workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) con
-cuatro jobs paralelos sobre `ubuntu-latest` y Node 22, disparados por push a
+cuatro jobs paralelos sobre `ubuntu-latest` y Node 24, disparados por push a
 `main` y PRs a `main`: `lint` (`npm run lint`), `typecheck` (`tsc --noEmit` por
 workspace), `test` (unitarios: `vitest` en `web` + `node --test` en `api`) y
 `test-integracion-api` (`npm run test:integration -w api`, que usa el Docker
