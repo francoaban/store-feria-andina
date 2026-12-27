@@ -1,5 +1,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../db.ts';
+import { redondearMonto } from './descuentos.ts';
+import { calcularEnvio } from './envio.ts';
 import {
   armarLinea,
   SinStock,
@@ -115,13 +117,15 @@ export async function crearPedido(datos: {
       armarLinea(item, precioDeFila(filaBloqueadaDe(productos, item.productoId))),
     );
 
-    const total = lineas.reduce((acc, linea) => acc + linea.total, 0);
+    const subtotal = redondearMonto(lineas.reduce((acc, linea) => acc + linea.total, 0));
+    const envio = calcularEnvio(subtotal);
+    const total = redondearMonto(subtotal + envio.costo);
 
     const { rows: filasPedido } = await cliente.query<{ id: number }>(
-      `INSERT INTO pedidos (cooperativa_id, total)
-       VALUES ($1, $2)
+      `INSERT INTO pedidos (cooperativa_id, total, costo_envio)
+       VALUES ($1, $2, $3)
        RETURNING id`,
-      [cooperativaId, total],
+      [cooperativaId, total, envio.costo],
     );
     const pedidoId = filasPedido[0].id;
 
@@ -145,7 +149,7 @@ export async function crearPedido(datos: {
     }
 
     await cliente.query('COMMIT');
-    return { id: pedidoId, cooperativaId, lineas, total };
+    return { id: pedidoId, cooperativaId, lineas, subtotal, costoEnvio: envio.costo, total };
   } catch (error) {
     // Un ROLLBACK que falle no debe tapar el error real (por ejemplo un `SinStock`).
     await cliente.query('ROLLBACK').catch(() => {});

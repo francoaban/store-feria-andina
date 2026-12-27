@@ -64,14 +64,18 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
 
     assert.equal(pedido.cooperativaId, 1);
     assert.equal(pedido.lineas.length, 1);
-    assert.equal(pedido.total, 4500);
+    // 10 × 500 con 5 % off ⇒ subtotal 4750. Subtotal < $50.000 ⇒ envío $5000 ⇒ total 9750.
+    assert.equal(pedido.subtotal, 4750);
+    assert.equal(pedido.costoEnvio, 5000);
+    assert.equal(pedido.total, 9750);
 
-    const { rows: pedidosEnBase } = await pool.query<{ total: string }>(
-      'SELECT total FROM pedidos WHERE id = $1',
+    const { rows: pedidosEnBase } = await pool.query<{ total: string; costo_envio: string }>(
+      'SELECT total, costo_envio FROM pedidos WHERE id = $1',
       [pedido.id],
     );
     assert.equal(pedidosEnBase.length, 1);
-    assert.equal(Number(pedidosEnBase[0].total), 4500);
+    assert.equal(Number(pedidosEnBase[0].total), 9750);
+    assert.equal(Number(pedidosEnBase[0].costo_envio), 5000);
 
     const { rows: lineasEnBase } = await pool.query<{ cantidad: number; total: string }>(
       'SELECT cantidad, total FROM pedido_lineas WHERE pedido_id = $1',
@@ -79,7 +83,7 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
     );
     assert.equal(lineasEnBase.length, 1);
     assert.equal(lineasEnBase[0].cantidad, 10);
-    assert.equal(Number(lineasEnBase[0].total), 4500);
+    assert.equal(Number(lineasEnBase[0].total), 4750);
 
     const { rows: stock } = await pool.query<{ stock: number }>(
       'SELECT stock FROM productos WHERE id = $1',

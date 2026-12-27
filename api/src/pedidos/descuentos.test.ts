@@ -9,11 +9,14 @@ import { calcularDescuento, CantidadNoEntera, redondearMonto } from './descuento
  * no caben en una tabla sin columnas basura.
  */
 
-describe('calcularDescuento · umbral de 10 unidades (inclusivo)', () => {
-  const casos: Array<{ cantidad: number; porcentaje: 0 | 10; nota: string }> = [
-    { cantidad: 9,      porcentaje: 0,  nota: 'justo debajo del umbral' },
-    { cantidad: 10,     porcentaje: 10, nota: 'justo en el umbral (inclusivo)' },
-    { cantidad: 11,     porcentaje: 10, nota: 'arriba del umbral' },
+describe('calcularDescuento · escala 0 / 5 / 10 por volumen', () => {
+  const casos: Array<{ cantidad: number; porcentaje: 0 | 5 | 10; nota: string }> = [
+    { cantidad: 9,   porcentaje: 0,  nota: 'justo debajo del primer umbral' },
+    { cantidad: 10,  porcentaje: 5,  nota: 'justo en el umbral de 5 % (inclusivo)' },
+    { cantidad: 11,  porcentaje: 5,  nota: 'tramo medio' },
+    { cantidad: 49,  porcentaje: 5,  nota: 'justo debajo del salto a 10 %' },
+    { cantidad: 50,  porcentaje: 10, nota: 'justo en el umbral de 10 % (inclusivo)' },
+    { cantidad: 100, porcentaje: 10, nota: 'arriba del umbral de 10 %' },
   ];
 
   for (const { cantidad, porcentaje, nota } of casos) {
@@ -47,9 +50,13 @@ describe('calcularDescuento · forma del resultado', () => {
 
 describe('calcularDescuento · montos decimales', () => {
   const casos: Array<{ cantidad: number; precio: number; esperado: ReturnType<typeof calcularDescuento> }> = [
-    { cantidad: 10, precio: 100, esperado: { subtotal: 1000, montoDescuento: 100, total: 900, porcentaje: 10 } },
-    { cantidad: 10, precio: 99.99, esperado: { subtotal: 999.9, montoDescuento: 99.99, total: 899.91, porcentaje: 10 } },
-    { cantidad: 13, precio: 99.95, esperado: { subtotal: 1299.35, montoDescuento: 129.94, total: 1169.41, porcentaje: 10 } },
+    // Tramo 5 % (10 ≤ cantidad < 50)
+    { cantidad: 10, precio: 100,   esperado: { subtotal: 1000,    montoDescuento: 50,    total: 950,     porcentaje: 5  } },
+    { cantidad: 10, precio: 99.99, esperado: { subtotal: 999.9,   montoDescuento: 50,    total: 949.9,   porcentaje: 5  } },
+    { cantidad: 13, precio: 99.95, esperado: { subtotal: 1299.35, montoDescuento: 64.97, total: 1234.38, porcentaje: 5  } },
+    // Tramo 10 % (cantidad ≥ 50)
+    { cantidad: 50, precio: 100,   esperado: { subtotal: 5000,    montoDescuento: 500,   total: 4500,    porcentaje: 10 } },
+    { cantidad: 50, precio: 99.99, esperado: { subtotal: 4999.5,  montoDescuento: 499.95, total: 4499.55, porcentaje: 10 } },
   ];
 
   for (const { cantidad, precio, esperado } of casos) {
@@ -157,13 +164,24 @@ describe('calcularDescuento · casos borde numéricos', () => {
     );
   });
 
-  it('redondea precios con más de dos decimales cuando se aplica el 10 %', () => {
-    // 10 × 1.2345 = 12.345 → subtotal 12.35; descuento 10 % = 1.2345 → 1.23;
-    // total = 12.35 - 1.23 = 11.12 (redondeado).
+  it('redondea precios con más de dos decimales cuando se aplica el 5 %', () => {
+    // 10 × 1.2345 = 12.345 → subtotal 12.35; descuento 5 % = 0.61725 → 0.62;
+    // total = 12.35 - 0.62 = 11.73.
     const r = calcularDescuento(10, 1.2345);
     assert.equal(r.subtotal, 12.35);
-    assert.equal(r.montoDescuento, 1.23);
-    assert.equal(r.total, 11.12);
+    assert.equal(r.montoDescuento, 0.62);
+    assert.equal(r.total, 11.73);
+    assert.equal(r.porcentaje, 5);
+  });
+
+  it('redondea precios con más de dos decimales cuando se aplica el 10 %', () => {
+    // 50 × 1.2345 = 61.725; el redondeo a dos decimales en float cae a 61.72
+    // (6172.499... antes de Math.round). Descuento 10 % = 6.1725 → 6.17;
+    // total = 61.72 - 6.17 = 55.55.
+    const r = calcularDescuento(50, 1.2345);
+    assert.equal(r.subtotal, 61.72);
+    assert.equal(r.montoDescuento, 6.17);
+    assert.equal(r.total, 55.55);
     assert.equal(r.porcentaje, 10);
   });
 });

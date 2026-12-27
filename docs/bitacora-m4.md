@@ -1,6 +1,6 @@
 # Bitácora M4 · Calidad antes del deploy
 
-Última actualización: 2026-12-24 (tarde: +2 refactors sobre `pedidos` con commits propios y un fix de seguridad A03:2025 con test de regresión).
+Última actualización: 2026-12-27 (fix del envío con subtotal 0 tras la code review de los cambios de 2026-12-26).
 
 ## Alcance
 M4 cierra la calidad previa al deploy del catálogo y suma el primer flujo de
@@ -8,12 +8,55 @@ pedidos: regla de descuento, ruta `POST /pedidos` con integración HTTP real,
 repositorio transaccional contra PostgreSQL, sistema de migraciones propio y
 auditoría de seguridad. Todo el SQL del dominio va parametrizado (AGENTS.md).
 
+## Cambios 2026-12-26
+
+### CI en GitHub Actions
+Nuevo workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) con
+cuatro jobs paralelos sobre `ubuntu-latest` y Node 22, disparados por push a
+`main` y PRs a `main`: `lint` (`npm run lint`), `typecheck` (`tsc --noEmit` por
+workspace), `test` (unitarios: `vitest` en `web` + `node --test` en `api`) y
+`test-integracion-api` (`npm run test:integration -w api`, que usa el Docker
+del runner para Testcontainers). Caché de `npm` activo y bloque `concurrency`
+que cancela runs viejos del mismo PR cuando llegan commits nuevos.
+
+### Descuento por volumen: escala 0 / 5 / 10 %
+`api/src/pedidos/descuentos.ts` pasa de **10 % plano desde 10 unidades** a una
+escala por tramos: 0 % bajo 10 u., **5 % desde 10 u.**, **10 % desde 50 u.**
+(ambos umbrales inclusivos). El contrato de `calcularDescuento` no cambia, sólo
+el valor devuelto en `porcentaje` ∈ `{0, 5, 10}`. Tests actualizados en
+`descuentos.test.ts` (nuevos umbrales 49/50, casos decimales para cada tramo) y
+en los suites de pedidos que hardcodeaban totales calculados con la regla
+anterior.
+
+### Envío por volumen integrado al pedido
+Nuevo dominio en `api/src/pedidos/envio.ts`: `calcularEnvio(totalLineas)`
+devuelve `{ costo, esGratis, umbralGratis }`. Regla: **gratis desde $50.000 de
+subtotal y también cuando el subtotal es exactamente 0** (no se cobra envío
+por "nada": aplica a pedidos de productos a $0 como regalos o promos); costo
+base **$5.000** para subtotales entre 0 y $50.000 (placeholder a confirmar con
+negocio, ver "Pendientes abiertos"). La función es pura, rechaza no-números,
+negativos y no-finitos con `RangeError`. El caso borde subtotal = 0 quedó
+cubierto tanto en `envio.test.ts` como en `pedidos.rutas.test.ts` (POST con
+producto de precio 0).
+
+`Pedido` (`pedidos.dominio.ts`) ahora expone `subtotal`, `costoEnvio` y
+`total = subtotal + costoEnvio`. `crearPedido` calcula el envío con el
+subtotal ya descontado y lo persiste en la nueva columna `pedidos.costo_envio`
+(migración `0003_envio.sql`). Tests de ruta, repositorio e integración
+actualizados para verificar las tres cifras y los valores enlazados del
+`INSERT INTO pedidos`.
+
+Resultado: `npm test` corre **100 tests** (87 previos + 10 nuevos de envío + 3
+casos agregados a la escala de descuento) en verde, `npm run typecheck` y
+`npm run lint` limpios.
+
 ## Tests
 
 ### `calcularDescuento` · unitarios puros
 
-- Regla elegida: desde 10 unidades enteras se aplica 10 %; las cantidades
-  fraccionarias se rechazan.
+- Regla (actualizada 2026-12-26): escala por volumen 0 / 5 / 10 %; desde 10
+  unidades enteras aplica 5 % y desde 50 pasa a 10 % (ver sección "Cambios
+  2026-12-26"). Las cantidades fraccionarias se rechazan.
 - Casos borde (✅ validados / ❌ no aplican / ➕ agregados al revisar el código):
   - ✅ Umbral: 9, 10 y 11 unidades (inclusivo en 10).
   - ✅ Cantidad 0 (sin descuento, todo en cero).
@@ -162,4 +205,6 @@ caso vacío (idempotencia del runner).
   sin tocar el audit original.
 - ~~**Auditoría de la cadena de Testcontainers** antes del primer deploy~~ · resuelto: `npm audit --audit-level=low` corrió en vivo contra el registro público en los tres workspaces (raíz, `api/`, `web/`) sin vulnerabilidades. Repetir inmediatamente antes del deploy como gate final del CI.
 - **Aplicar `0002_rol_app.sql` en el entorno de despliegue** · falta ejecutarla con el usuario admin y rotar `PGUSER` de la app a `feria_andina_app` con contraseña provista por el gestor de secretos. Hasta entonces, el endurecimiento del rol está codificado pero no aplicado.
+- **Aplicar `0003_envio.sql` en el entorno de despliegue** · agrega `pedidos.costo_envio NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (costo_envio >= 0)`. Los pedidos preexistentes quedan con `costo_envio = 0` por el `DEFAULT`; la columna no requiere backfill manual.
+- **Confirmar el costo base de envío con el negocio** · `COSTO_ENVIO_BASE` en `api/src/pedidos/envio.ts` quedó fijado en **$5.000** como *placeholder* al no estar especificado. El `UMBRAL_ENVIO_GRATIS` ($50.000) sí viene del requerimiento. Cambiar el valor acá y los tests afectados en `api/src/pedidos/envio.test.ts`, `pedidos.rutas.test.ts`, `pedidos.repositorio.test.ts` y `test-integracion/pedidos.repositorio.test.ts`.
 - **Configurar `CONFIAR_EN_PROXY` y `PG_SSL=verify-full` en el entorno real** · los valores por defecto siguen siendo "sin proxy" y "sin TLS" para no romper dev/tests; hay que fijarlos en el deploy concreto (número exacto de saltos según topología del reverse-proxy, cert válido para la base).

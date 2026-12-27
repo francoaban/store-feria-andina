@@ -14,6 +14,11 @@ export interface Pedido {
   id: number;
   cooperativaId: number;
   lineas: LineaPedido[];
+  /** Suma de los totales por línea, antes del envío. */
+  subtotal: number;
+  /** Costo del envío aplicado al pedido (0 si llega a envío gratis). */
+  costoEnvio: number;
+  /** subtotal + costoEnvio, redondeado a dos decimales. */
   total: number;
 }
 
