@@ -1,6 +1,9 @@
 # API de pedidos · diseño
 
-> **Estado:** Aprobado con revisión 2026-12-16 (ver §10).
+> **Estado:** Diseño aprobado con revisión 2026-12-16 (ver §10). El endpoint
+> básico `POST /pedidos` ya está implementado: por ahora crea pedidos de una
+> sola cooperativa. Seguimiento público, gestión de estados e idempotencia
+> siguen pendientes; el contrato actual está en [`openapi.yaml`](openapi.yaml).
 > **Fecha:** 2026-12-13 (aprobado 2026-12-13, estructura por funcionalidad). Revisión 2026-12-16: correcciones de orden de inserción, backfill, idempotencia, tratamiento del UUID como token de acceso, consistencia documental y modelo monetario.
 > **Relacionado:** `docs/architecture/02-architecture-guide.md`, `05-security-guidelines.md`, `08-development-roadmap.md` (P3-05 checkout)
 
@@ -536,7 +539,10 @@ type Resultado<T> = { ok: true; valor: T } | { ok: false; detalles: DetalleError
 
 ## 9. Preguntas abiertas
 
-Estas tres preguntas **bloquean la implementación** de `POST /pedidos`, porque definen la reserva de stock y quién puede avanzar un pedido. Hasta que se resuelvan, se publica solo el diseño (este documento) y no se mergea código de pedidos.
+Estas preguntas forman parte del diseño aprobado y deben resolverse antes de
+implementar el flujo completo de seguimiento y gestión de estados. El
+`POST /pedidos` básico ya está implementado, pero no cubre todavía todos los campos,
+reglas ni capacidades de este documento.
 
 1. ¿Cuánto tiempo puede quedar un pedido `pendiente` reservando stock antes de liberarse automáticamente? Propuesta: **48 h**, con una tarea programada idempotente que cancela y devuelve el stock; el pedido pasa a `cancelado` con `motivo = "Reserva expirada"`.
 2. ¿Se necesitan datos de entrega (dirección o retiro en la feria) en esta versión, o se coordinan por teléfono?

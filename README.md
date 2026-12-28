@@ -66,7 +66,32 @@ Devuelve una página del catálogo de una cooperativa, ordenada por nombre.
 }
 ```
 
-Un parámetro faltante, repetido o fuera de rango responde `400 QUERY_INVALIDO`.
+Si falta `cooperativaId`, se repite cualquier parámetro o un valor está fuera
+de rango, la API responde `400 QUERY_INVALIDO`. `pagina` y `porPagina` son
+opcionales y usan los valores por defecto de la tabla.
+
+### `POST /pedidos`
+
+Crea un pedido para una cooperativa. El cliente envía `cooperativaId` e `items`
+con `productoId` y `cantidad`; la API consulta los precios vigentes, calcula
+descuentos y envío, y descuenta el stock dentro de una transacción.
+
+```json
+{
+  "cooperativaId": 1,
+  "items": [{ "productoId": 2, "cantidad": 10 }]
+}
+```
+
+Responde `201` con el pedido creado, incluyendo sus líneas, subtotal, costo de
+envío y total. Un cuerpo inválido responde `400 PEDIDO_INVALIDO`; si no alcanza
+el stock, responde `409 SIN_STOCK`. El límite global también puede responder
+`429 DEMASIADAS_PETICIONES`.
+
+El contrato completo está en [`docs/openapi.yaml`](docs/openapi.yaml). El diseño
+de consulta, seguimiento y gestión de estados sigue en
+[`docs/api-pedidos.md`](docs/api-pedidos.md); esos endpoints todavía no están
+implementados.
 
 ### Protecciones
 
@@ -77,8 +102,6 @@ Un parámetro faltante, repetido o fuera de rango responde `400 QUERY_INVALIDO`.
 
 Si la API queda detrás de un reverse-proxy, hay que configurar cómo se obtiene la IP real del visitante antes de depender del límite de peticiones (ver [bitácora M3](docs/bitacora-m3.md)).
 
-Todavía no hay endpoints de pedidos: su diseño está en [`docs/api-pedidos.md`](docs/api-pedidos.md).
-
 ## Catálogo en el front
 
 - `Catalogo` (`web/src/catalogo/Catalogo.tsx`): pide la primera página de productos de una cooperativa y muestra una `TarjetaProducto` por cada uno, con su botón «Agregar al carrito». Maneja los estados de carga, error y lista vacía del slice `catalogo`.
@@ -88,6 +111,7 @@ Todavía no hay endpoints de pedidos: su diseño está en [`docs/api-pedidos.md`
 ## Documentación
 
 - [`docs/architecture/`](docs/architecture/): análisis, guías y roadmap del proyecto.
-- [`docs/api-pedidos.md`](docs/api-pedidos.md): diseño de la API de pedidos (aprobado, sin implementar).
+- [`docs/openapi.yaml`](docs/openapi.yaml): contrato OpenAPI de los endpoints implementados.
+- [`docs/api-pedidos.md`](docs/api-pedidos.md): diseño de seguimiento y gestión de pedidos, aún pendientes.
 - [`THREAT-MODEL.md`](THREAT-MODEL.md): modelo de amenazas de la API y del front.
-- Bitácoras de trabajo con IA: [`M2`](docs/bitacora-m2.md) · [`M3`](docs/bitacora-m3.md).
+- Bitácoras de trabajo con IA: [`M2`](docs/bitacora-m2.md) · [`M3`](docs/bitacora-m3.md) · [`M4`](docs/bitacora-m4.md) · [`M5`](docs/bitacora-m5.md).

@@ -51,7 +51,11 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
     pool = poolDeLaApp;
 
     const migracionesAplicadas = await migrar(MIGRATIONS);
-    assert.deepEqual(migracionesAplicadas, ['0001_init.sql', '0003_envio.sql']);
+    assert.deepEqual(migracionesAplicadas, [
+      '0001_init.sql',
+      '0003_envio.sql',
+      '0004_compras_y_reservas.sql',
+    ]);
 
     await pool.query(
       `INSERT INTO productos (id, nombre, categoria, precio, stock, cooperativa_id) VALUES

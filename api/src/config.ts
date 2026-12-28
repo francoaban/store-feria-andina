@@ -1,6 +1,8 @@
 export interface Configuracion {
   puerto: number;
   esProduccion: boolean;
+  tokenAdmin: string | null;
+  claveCifradoSeguimiento: Buffer | null;
   /**
    * Valor para `app.set('trust proxy', ...)`. Si la API corre detrás de un
    * reverse-proxy (Nginx, Cloudflare, ALB) hay que decirle a Express hasta
@@ -37,9 +39,28 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
   return {
     puerto,
     esProduccion: entorno.NODE_ENV === 'production',
+    tokenAdmin: leerTokenAdmin(entorno.ADMIN_TOKEN),
+    claveCifradoSeguimiento: leerClaveCifradoSeguimiento(entorno.TRACKING_TOKEN_KEY),
     confiarEnProxy: leerConfiarEnProxy(entorno.CONFIAR_EN_PROXY),
     pgSsl: leerPgSsl(entorno.PG_SSL),
   };
+}
+
+function leerTokenAdmin(valor: string | undefined): string | null {
+  if (valor === undefined || valor === '') return null;
+  if (valor.length < 32) {
+    throw new Error('ADMIN_TOKEN debe tener al menos 32 caracteres.');
+  }
+  return valor;
+}
+
+function leerClaveCifradoSeguimiento(valor: string | undefined): Buffer | null {
+  if (valor === undefined || valor === '') return null;
+  const clave = Buffer.from(valor, 'base64');
+  if (clave.length !== 32 || clave.toString('base64') !== valor) {
+    throw new Error('TRACKING_TOKEN_KEY debe ser una clave base64 válida de 32 bytes.');
+  }
+  return clave;
 }
 
 function leerConfiarEnProxy(valor: string | undefined): number | string | false {
