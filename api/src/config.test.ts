@@ -7,6 +7,8 @@ describe('leerConfiguracion', () => {
     assert.deepEqual(leerConfiguracion({}), {
       puerto: 3000,
       esProduccion: false,
+      tokenAdmin: null,
+      claveCifradoSeguimiento: null,
       confiarEnProxy: false,
       pgSsl: false,
     });
@@ -16,6 +18,8 @@ describe('leerConfiguracion', () => {
     assert.deepEqual(leerConfiguracion({ PUERTO: '8080', NODE_ENV: 'production' }), {
       puerto: 8080,
       esProduccion: true,
+      tokenAdmin: null,
+      claveCifradoSeguimiento: null,
       confiarEnProxy: false,
       pgSsl: false,
     });
@@ -42,5 +46,18 @@ describe('leerConfiguracion', () => {
 
   it('rechaza PG_SSL con valores desconocidos', () => {
     assert.throws(() => leerConfiguracion({ PG_SSL: 'quizas' }), /PG_SSL inválido/);
+  });
+
+  it('valida el token administrativo y la clave AES-256-GCM', () => {
+    const clave = Buffer.alloc(32, 7).toString('base64');
+    const configuracion = leerConfiguracion({
+      ADMIN_TOKEN: 'a'.repeat(32),
+      TRACKING_TOKEN_KEY: clave,
+    });
+
+    assert.equal(configuracion.tokenAdmin, 'a'.repeat(32));
+    assert.deepEqual(configuracion.claveCifradoSeguimiento, Buffer.alloc(32, 7));
+    assert.throws(() => leerConfiguracion({ ADMIN_TOKEN: 'corto' }), /ADMIN_TOKEN/);
+    assert.throws(() => leerConfiguracion({ TRACKING_TOKEN_KEY: 'no-base64' }), /TRACKING_TOKEN_KEY/);
   });
 });
