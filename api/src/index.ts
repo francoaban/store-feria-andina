@@ -3,8 +3,8 @@ import { leerConfiguracion } from './config.ts';
 import { pool } from './db.ts';
 import { registrar } from './registro.ts';
 
-const { puerto, confiarEnProxy } = leerConfiguracion();
-const servidor = crearApp({ confiarEnProxy }).listen(puerto, () => {
+const { puerto, confiarEnProxy, esProduccion } = leerConfiguracion();
+const servidor = crearApp({ confiarEnProxy, esProduccion }).listen(puerto, () => {
   registrar('info', `API de Feria Andina en http://localhost:${puerto}`);
 });
 

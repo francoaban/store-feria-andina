@@ -2,9 +2,15 @@ import { Router, type Request } from 'express';
 import { ErrorHttp } from '../errores.ts';
 import {
   listarProductos as listarProductosDeLaBase,
+  crearProducto,
+  actualizarProducto,
+  eliminarProducto,
+  type DatosProducto,
   type ConsultaProductos,
   type PaginaProductos,
 } from './productos.repositorio.ts';
+import { requiereRol } from '../autenticacion/autenticacion.ts';
+import type { RequestAutenticado } from '../autenticacion/autenticacion.dominio.ts';
 
 export interface DependenciasProductos {
   listarProductos: (consulta: ConsultaProductos) => Promise<PaginaProductos>;
@@ -57,6 +63,69 @@ export function crearRutasProductos(
     const porPagina = enteroPositivo(pedido, 'porPagina', POR_PAGINA_POR_DEFECTO, POR_PAGINA_MAXIMO);
 
     respuesta.json(await listarProductos({ cooperativaId, pagina, porPagina }));
+  });
+
+  function validarProducto(cuerpo: unknown): DatosProducto {
+    if (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', 'El cuerpo debe ser un objeto.');
+    }
+    const datos = cuerpo as Record<string, unknown>;
+    if (typeof datos.nombre !== 'string' || datos.nombre.trim().length < 2) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"nombre" debe tener al menos 2 caracteres.');
+    }
+    if (typeof datos.categoria !== 'string' || datos.categoria.trim().length < 2) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"categoria" debe tener al menos 2 caracteres.');
+    }
+    if (typeof datos.precio !== 'number' || !Number.isFinite(datos.precio) || datos.precio < 0) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"precio" debe ser un número mayor o igual a 0.');
+    }
+    if (typeof datos.stock !== 'number' || !Number.isInteger(datos.stock) || datos.stock < 0) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"stock" debe ser un entero mayor o igual a 0.');
+    }
+    return { nombre: datos.nombre.trim(), categoria: datos.categoria.trim(), precio: datos.precio, stock: datos.stock };
+  }
+
+  function cooperativaDelUsuario(pedido: RequestAutenticado): number {
+    if (pedido.usuario?.cooperativaId == null) {
+      throw new ErrorHttp(403, 'PERMISOS_INSUFICIENTES', 'La cooperativa no tiene un identificador asociado.');
+    }
+    return pedido.usuario.cooperativaId;
+  }
+
+  rutas.post('/', requiereRol('cooperativa'), async (pedido: RequestAutenticado, respuesta) => {
+    const creado = await crearProducto(cooperativaDelUsuario(pedido), validarProducto(pedido.body));
+    respuesta.status(201).json(creado);
+  });
+
+  rutas.put('/:id', requiereRol('cooperativa'), async (pedido: RequestAutenticado, respuesta) => {
+    const idTexto = pedido.params.id;
+    if (typeof idTexto !== 'string' || !/^[0-9]+$/.test(idTexto)) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"id" debe ser un entero positivo.');
+    }
+    const actualizado = await actualizarProducto(
+      cooperativaDelUsuario(pedido),
+      Number(idTexto),
+      validarProducto(pedido.body),
+    );
+    if (!actualizado) {
+      throw new ErrorHttp(404, 'PRODUCTO_NO_ENCONTRADO', 'No existe el producto solicitado.');
+    }
+    respuesta.json(actualizado);
+  });
+
+  rutas.delete('/:id', requiereRol('cooperativa'), async (pedido: RequestAutenticado, respuesta) => {
+    const idTexto = pedido.params.id;
+    if (typeof idTexto !== 'string' || !/^[0-9]+$/.test(idTexto)) {
+      throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"id" debe ser un entero positivo.');
+    }
+    const resultado = await eliminarProducto(cooperativaDelUsuario(pedido), Number(idTexto));
+    if (resultado === 'no_encontrado') {
+      throw new ErrorHttp(404, 'PRODUCTO_NO_ENCONTRADO', 'No existe el producto solicitado.');
+    }
+    if (resultado === 'en_uso') {
+      throw new ErrorHttp(409, 'PRODUCTO_EN_USO', 'El producto ya fue incluido en pedidos y no puede eliminarse.');
+    }
+    respuesta.status(204).send();
   });
 
   return rutas;

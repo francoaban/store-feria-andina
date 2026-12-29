@@ -231,3 +231,33 @@ describe('rate limiting', () => {
     assert.equal(cuerpo.error.codigo, 'DEMASIADAS_PETICIONES');
   });
 });
+
+describe('operaciones protegidas', () => {
+  const cliente = crearCliente({});
+
+  it('rechaza crear un producto sin sesión', async () => {
+    const respuesta = await cliente
+      .post('/productos')
+      .send({ nombre: 'Producto', categoria: 'General', precio: 100, stock: 2 });
+
+    assert.equal(respuesta.status, 401);
+  });
+
+  it('rechaza cambiar el estado sin sesión', async () => {
+    const respuesta = await cliente.patch('/pedidos/1/estado').send({ estado: 'preparado' });
+
+    assert.equal(respuesta.status, 401);
+  });
+
+  it('rechaza consultar ventas por producto sin sesión', async () => {
+    const respuesta = await cliente.get('/ventas/productos');
+
+    assert.equal(respuesta.status, 401);
+  });
+
+  it('rechaza consultar ventas por mes sin sesión', async () => {
+    const respuesta = await cliente.get('/ventas/meses');
+
+    assert.equal(respuesta.status, 401);
+  });
+});

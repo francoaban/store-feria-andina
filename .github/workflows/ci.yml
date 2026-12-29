@@ -22,6 +22,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Verificar que no haya archivos .env versionados
+        run: |
+          if git ls-files '*.env' | grep -q .; then
+            echo "No se pueden versionar archivos .env"
+            exit 1
+          fi
 
   typecheck:
     name: Typecheck
@@ -46,6 +52,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
 
   test-integracion-api:
     name: Tests de integración (api)

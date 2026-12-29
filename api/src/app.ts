@@ -6,6 +6,9 @@ import type { DependenciasPedidos } from './pedidos/pedidos.dominio.ts';
 import { crearRutasPedidos } from './pedidos/pedidos.rutas.ts';
 import { crearRutasProductos, type DependenciasProductos } from './productos/productos.rutas.ts';
 import { encabezadosDeSeguridad } from './seguridad.ts';
+import { crearRutasAutenticacion } from './autenticacion/autenticacion.rutas.ts';
+import { cargarUsuarioSesion } from './autenticacion/autenticacion.ts';
+import { crearRutasVentas } from './ventas/ventas.rutas.ts';
 
 export const LIMITE_CUERPO = '100kb';
 
@@ -18,6 +21,7 @@ export interface DependenciasApp extends Partial<DependenciasProductos>, Partial
    * falsificar `X-Forwarded-For` y saltear el rate-limiter.
    */
   confiarEnProxy?: number | string | false;
+  esProduccion?: boolean;
 }
 
 /** Arma la aplicación sin abrir el puerto, así se puede probar con `app.listen(0)`. */
@@ -32,6 +36,9 @@ export function crearApp(dependencias: DependenciasApp = {}) {
   app.use(encabezadosDeSeguridad);
   app.use(dependencias.limitador ?? crearLimitador());
   app.use(express.json({ limit: LIMITE_CUERPO }));
+  app.use(cargarUsuarioSesion);
+
+  app.use('/auth', crearRutasAutenticacion(dependencias.esProduccion ?? false));
 
   app.use(
     '/productos',
@@ -44,6 +51,7 @@ export function crearApp(dependencias: DependenciasApp = {}) {
     '/pedidos',
     crearRutasPedidos({ crearPedido: dependencias.crearPedido ?? crearPedidoEnLaBase }),
   );
+  app.use('/ventas', crearRutasVentas());
 
   app.use(manejarRutaInexistente);
   app.use(manejarErrores);

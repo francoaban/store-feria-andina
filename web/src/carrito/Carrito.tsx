@@ -1,4 +1,5 @@
 import { useDispatch, useSelector } from 'react-redux';
+import { useState } from 'react';
 import { Precio } from '../catalogo/Precio';
 import type { Despacho } from '../store';
 import {
@@ -12,10 +13,42 @@ import {
 } from './carritoSlice';
 
 export function Carrito() {
+  const [confirmacion, setConfirmacion] = useState('');
+  const [confirmando, setConfirmando] = useState(false);
   const lineas = useSelector(seleccionarLineas);
   const cantidadArticulos = useSelector(seleccionarCantidadArticulos);
   const total = useSelector(seleccionarTotal);
   const despachar = useDispatch<Despacho>();
+
+  async function confirmarPedido() {
+    setConfirmacion('');
+    setConfirmando(true);
+    try {
+      const respuesta = await fetch('/api/pedidos', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cooperativaId: 1,
+          items: lineas.map((linea) => ({
+            productoId: linea.productoId,
+            cantidad: linea.cantidad,
+          })),
+        }),
+      });
+      const cuerpo = await respuesta.json() as { error?: { mensaje: string }; id?: number };
+      if (!respuesta.ok) {
+        setConfirmacion(cuerpo.error?.mensaje ?? 'No pudimos confirmar el pedido.');
+        return;
+      }
+      despachar(carritoVaciado());
+      setConfirmacion(`Pedido ${cuerpo.id} confirmado.`);
+    } catch {
+      setConfirmacion('No pudimos confirmar el pedido.');
+    } finally {
+      setConfirmando(false);
+    }
+  }
 
   return (
     <aside id="carrito" className="carrito" aria-labelledby="titulo-carrito">
@@ -77,14 +110,25 @@ export function Carrito() {
       </div>
 
       {lineas.length > 0 && (
-        <button
-          type="button"
-          className="boton-texto carrito__vaciar"
-          onClick={() => despachar(carritoVaciado())}
-        >
-          Vaciar carrito
-        </button>
+        <>
+          <button
+            type="button"
+            className="boton-principal"
+            disabled={confirmando}
+            onClick={() => void confirmarPedido()}
+          >
+            {confirmando ? 'Confirmando…' : 'Confirmar pedido'}
+          </button>
+          <button
+            type="button"
+            className="boton-texto carrito__vaciar"
+            onClick={() => despachar(carritoVaciado())}
+          >
+            Vaciar carrito
+          </button>
+        </>
       )}
+      {confirmacion && <p role="status">{confirmacion}</p>}
     </aside>
   );
 }

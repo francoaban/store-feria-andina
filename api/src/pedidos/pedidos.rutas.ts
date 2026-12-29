@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { ErrorHttp } from '../errores.ts';
 import { SinStock, type DependenciasPedidos, type ItemPedido } from './pedidos.dominio.ts';
+import { cambiarEstadoPedido, type EstadoPedido } from './pedidos.repositorio.ts';
+import { requiereRol } from '../autenticacion/autenticacion.ts';
+import type { RequestAutenticado } from '../autenticacion/autenticacion.dominio.ts';
 
 const COOPERATIVA_ID_MAXIMO = 2_147_483_647;
 const PRODUCTO_ID_MAXIMO = 2_147_483_647;
@@ -60,6 +63,42 @@ export function crearRutasPedidos({ crearPedido }: DependenciasPedidos) {
     } catch (error) {
       if (error instanceof SinStock) {
         throw new ErrorHttp(409, 'SIN_STOCK', error.message);
+      }
+      throw error;
+    }
+  });
+
+  rutas.patch('/:id/estado', requiereRol('cooperativa'), async (pedido: RequestAutenticado, respuesta) => {
+    if (typeof pedido.params.id !== 'string' || !/^[0-9]+$/.test(pedido.params.id)) {
+      throw new ErrorHttp(400, 'PEDIDO_INVALIDO', '"id" debe ser un entero positivo.');
+    }
+    const id = enteroEnRango(Number(pedido.params.id), 'id', 1, COOPERATIVA_ID_MAXIMO);
+    if (!esObjetoPlano(pedido.body) || typeof pedido.body.estado !== 'string') {
+      throw new ErrorHttp(400, 'ESTADO_INVALIDO', 'Se requiere el nuevo estado del pedido.');
+    }
+    const estado = pedido.body.estado;
+    if (!['recibido', 'preparado', 'entregado', 'cancelado'].includes(estado)) {
+      throw new ErrorHttp(400, 'ESTADO_INVALIDO', 'Estado de pedido inválido.');
+    }
+    if (pedido.usuario?.cooperativaId == null) {
+      throw new ErrorHttp(403, 'PERMISOS_INSUFICIENTES', 'La cooperativa no tiene un identificador asociado.');
+    }
+    try {
+      const cambiado = await cambiarEstadoPedido(
+        id,
+        pedido.usuario.cooperativaId,
+        estado as EstadoPedido,
+      );
+      respuesta.json(cambiado);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'PEDIDO_NO_ENCONTRADO') {
+        throw new ErrorHttp(404, 'PEDIDO_NO_ENCONTRADO', 'No existe el pedido solicitado.');
+      }
+      if (error instanceof Error && error.message === 'PEDIDO_DE_OTRA_COOPERATIVA') {
+        throw new ErrorHttp(403, 'PERMISOS_INSUFICIENTES', 'El pedido pertenece a otra cooperativa.');
+      }
+      if (error instanceof Error && error.message === 'TRANSICION_INVALIDA') {
+        throw new ErrorHttp(409, 'TRANSICION_INVALIDA', 'El pedido no puede pasar al estado solicitado.');
       }
       throw error;
     }

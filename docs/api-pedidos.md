@@ -2,8 +2,9 @@
 
 > **Estado:** Diseño aprobado con revisión 2026-12-16 (ver §10). El endpoint
 > básico `POST /pedidos` ya está implementado: por ahora crea pedidos de una
-> sola cooperativa. Seguimiento público, gestión de estados e idempotencia
-> siguen pendientes; el contrato actual está en [`openapi.yaml`](openapi.yaml).
+> sola cooperativa. El cambio de estado de cooperativa está implementado
+> mediante `PATCH /pedidos/:id/estado`; el seguimiento público e idempotencia
+> siguen pendientes. El contrato actual está en [`openapi.yaml`](openapi.yaml).
 > **Fecha:** 2026-12-13 (aprobado 2026-12-13, estructura por funcionalidad). Revisión 2026-12-16: correcciones de orden de inserción, backfill, idempotencia, tratamiento del UUID como token de acceso, consistencia documental y modelo monetario.
 > **Relacionado:** `docs/architecture/02-architecture-guide.md`, `05-security-guidelines.md`, `08-development-roadmap.md` (P3-05 checkout)
 

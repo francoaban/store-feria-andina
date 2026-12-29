@@ -158,3 +158,65 @@ export async function crearPedido(datos: {
     cliente.release();
   }
 }
+
+export type EstadoPedido = 'recibido' | 'preparado' | 'entregado' | 'cancelado';
+
+const TRANSICIONES_PEDIDO: Record<EstadoPedido, EstadoPedido[]> = {
+  recibido: ['preparado', 'cancelado'],
+  preparado: ['entregado', 'cancelado'],
+  entregado: [],
+  cancelado: [],
+};
+
+export function esTransicionValida(
+  estadoActual: EstadoPedido,
+  nuevoEstado: EstadoPedido,
+): boolean {
+  return TRANSICIONES_PEDIDO[estadoActual].includes(nuevoEstado);
+}
+
+export async function cambiarEstadoPedido(
+  pedidoId: number,
+  cooperativaId: number,
+  nuevoEstado: EstadoPedido,
+): Promise<{ id: number; estado: EstadoPedido }> {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    const resultado = await cliente.query<{ id: number; cooperativa_id: number; estado: EstadoPedido }>(
+      `SELECT id, cooperativa_id, estado
+         FROM pedidos
+        WHERE id = $1
+        FOR UPDATE`,
+      [pedidoId],
+    );
+    const pedido = resultado.rows[0];
+    if (!pedido) {
+      throw new Error('PEDIDO_NO_ENCONTRADO');
+    }
+    if (pedido.cooperativa_id !== cooperativaId) {
+      throw new Error('PEDIDO_DE_OTRA_COOPERATIVA');
+    }
+    if (!esTransicionValida(pedido.estado, nuevoEstado)) {
+      throw new Error('TRANSICION_INVALIDA');
+    }
+
+    await cliente.query(
+      `UPDATE pedidos SET estado = $1 WHERE id = $2`,
+      [nuevoEstado, pedidoId],
+    );
+    await cliente.query(
+      `INSERT INTO historial_estados_pedido
+          (pedido_id, estado_anterior, estado_nuevo)
+       VALUES ($1, $2, $3)`,
+      [pedidoId, pedido.estado, nuevoEstado],
+    );
+    await cliente.query('COMMIT');
+    return { id: pedidoId, estado: nuevoEstado };
+  } catch (error) {
+    await cliente.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}

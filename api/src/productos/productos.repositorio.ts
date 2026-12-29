@@ -67,3 +67,78 @@ export async function listarProductos(consulta: ConsultaProductos): Promise<Pagi
     total: Number(totales.rows[0]?.total ?? 0),
   };
 }
+
+export interface DatosProducto {
+  nombre: string;
+  categoria: string;
+  precio: number;
+  stock: number;
+}
+
+export async function crearProducto(
+  cooperativaId: number,
+  datos: DatosProducto,
+): Promise<ProductoDto> {
+  const { rows } = await pool.query<FilaProducto>(
+    `INSERT INTO productos (nombre, categoria, precio, stock, cooperativa_id)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, nombre, categoria, precio, stock`,
+    [datos.nombre, datos.categoria, datos.precio, datos.stock, cooperativaId],
+  );
+  return aProductoDto(rows[0]);
+}
+
+export async function actualizarProducto(
+  cooperativaId: number,
+  productoId: number,
+  datos: DatosProducto,
+): Promise<ProductoDto | null> {
+  const { rows } = await pool.query<FilaProducto>(
+    `UPDATE productos
+        SET nombre = $1,
+            categoria = $2,
+            precio = $3,
+            stock = $4
+      WHERE id = $5 AND cooperativa_id = $6
+      RETURNING id, nombre, categoria, precio, stock`,
+    [datos.nombre, datos.categoria, datos.precio, datos.stock, productoId, cooperativaId],
+  );
+  return rows[0] ? aProductoDto(rows[0]) : null;
+}
+
+export async function eliminarProducto(
+  cooperativaId: number,
+  productoId: number,
+): Promise<'eliminado' | 'no_encontrado' | 'en_uso'> {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    const producto = await cliente.query<{ id: number }>(
+      'SELECT id FROM productos WHERE id = $1 AND cooperativa_id = $2',
+      [productoId, cooperativaId],
+    );
+    if (!producto.rows[0]) {
+      await cliente.query('ROLLBACK');
+      return 'no_encontrado';
+    }
+    const uso = await cliente.query<{ existe: number }>(
+      'SELECT EXISTS (SELECT 1 FROM pedido_lineas WHERE producto_id = $1)::int AS existe',
+      [productoId],
+    );
+    if (uso.rows[0].existe === 1) {
+      await cliente.query('ROLLBACK');
+      return 'en_uso';
+    }
+    await cliente.query(
+      'DELETE FROM productos WHERE id = $1 AND cooperativa_id = $2',
+      [productoId, cooperativaId],
+    );
+    await cliente.query('COMMIT');
+    return 'eliminado';
+  } catch (error) {
+    await cliente.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}

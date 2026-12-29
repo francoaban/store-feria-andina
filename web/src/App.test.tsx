@@ -19,6 +19,13 @@ describe('App', () => {
     expect(renderizarConStore(<App />).match(/<h1/g)).toHaveLength(1);
   });
 
+  it('muestra el formulario de inicio de sesión', () => {
+    const html = renderizarConStore(<App />);
+
+    expect(html).toContain('Iniciar sesión');
+    expect(html).toContain('type="email"');
+  });
+
   it('muestra en el encabezado cuántos artículos hay en el carrito', () => {
     const store = crearStore();
     store.dispatch(productoAgregado({ id: 3, nombre: 'Dulce de cayote', categoria: 'Alimentos', precio: 4800, stock: 5 }));
