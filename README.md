@@ -11,18 +11,37 @@ El repositorio es un workspace de npm que agrupa `web` y `api`.
 
 ## Primeros pasos
 
+Tres comandos para tener el back corriendo contra una base real:
+
 ```bash
 npm install
+docker compose up -d                     # Postgres 16 en :5432 (ver docker-compose.yml)
+cp api/.env.example api/.env             # ajustá PGPASSWORD a "feria_andina_dev"
+npm --prefix api run migrate             # aplica api/migrations/ en orden
+npm run dev:api                          # API en :3000
 ```
 
-Creá la base vacía y aplicá las migraciones (crean las tablas y, en `0001_init.sql`, cargan tres productos de ejemplo):
+Si preferís tu propio Postgres en vez de Docker, saltate `docker compose up -d` y apuntá `api/.env` a tu instancia. El compose levanta solo la base; la API y el front corren con Node para evitar bind-mounts en Windows.
+
+Alternativa sin Docker:
 
 ```bash
 createdb feria_andina
 npm --prefix api run migrate
 ```
 
-Las migraciones viven en [`api/migrations/`](api/migrations/) como archivos `NNNN_nombre.sql` y se aplican en orden; la tabla `migraciones` registra las ya corridas, así `npm run migrate` es idempotente.
+Las migraciones viven en [`api/migrations/`](api/migrations/) como archivos `NNNN_nombre.sql` y se aplican en orden; la tabla `migraciones` registra las ya corridas, así `npm run migrate` es idempotente. Ver [`api/migrations/README.md`](api/migrations/README.md) para la convención de numeración y por qué falta `0002`.
+
+Después de aplicar las migraciones, podés crear usuarios locales de prueba:
+
+```bash
+npm --prefix api run seed:demo
+```
+
+Credenciales demo:
+
+- Cooperativa: `cooperativa@feria.test` / `cooperativa123`
+- Comprador: `comprador@feria.test` / `comprador123`
 
 ## Comandos
 
@@ -34,10 +53,20 @@ Las migraciones viven en [`api/migrations/`](api/migrations/) como archivos `NNN
 | `npm test`          | Corre los tests (Vitest en `web`, `node --test` en `api`) |
 | `npm --prefix api run test:integration` | Levanta un Postgres real en Docker (Testcontainers) y corre los tests de integración |
 | `npm --prefix api run migrate` | Aplica las migraciones pendientes contra la base configurada |
+| `npm --prefix api run seed:demo` | Crea usuario demo cooperativa y comprador |
 | `npm run typecheck` | Verifica los tipos de `web` y `api`         |
 | `npm run lint`      | Corre ESLint en todo el repositorio         |
 
 Para trabajar con front y back a la vez, corré `dev:web` y `dev:api` en dos terminales. En desarrollo, Vite reenvía las llamadas a `/api/*` hacia `http://localhost:3000`, así que el front consume la API sin configurar CORS.
+
+## Protección de rama
+
+El workflow `.github/workflows/ci.yml` ejecuta lint, verificación de `any`,
+typecheck, tests, build y tests de integración en cada PR hacia `main`.
+Para que un fallo bloquee el merge, configurá en GitHub **Settings → Branches
+→ Branch protection rules** la rama `main` con "Require status checks to pass
+before merging" y marcá como obligatorios `Lint`, `Typecheck`,
+`Tests unitarios`, `Build` y `Tests de integración (api)`.
 
 ## Configuración
 
@@ -88,10 +117,10 @@ envío y total. Un cuerpo inválido responde `400 PEDIDO_INVALIDO`; si no alcanz
 el stock, responde `409 SIN_STOCK`. El límite global también puede responder
 `429 DEMASIADAS_PETICIONES`.
 
-El contrato completo está en [`docs/openapi.yaml`](docs/openapi.yaml). El diseño
-de consulta, seguimiento y gestión de estados sigue en
-[`docs/api-pedidos.md`](docs/api-pedidos.md); esos endpoints todavía no están
-implementados.
+El contrato completo está en [`docs/openapi.yaml`](docs/openapi.yaml). La gestión
+de estados implementada es `PATCH /pedidos/:id/estado`, restringida a la
+cooperativa propietaria. El seguimiento público e idempotencia siguen
+documentados como mejoras pendientes en [`docs/api-pedidos.md`](docs/api-pedidos.md).
 
 ### Protecciones
 
@@ -112,6 +141,6 @@ Si la API queda detrás de un reverse-proxy, hay que configurar cómo se obtiene
 
 - [`docs/architecture/`](docs/architecture/): análisis, guías y roadmap del proyecto.
 - [`docs/openapi.yaml`](docs/openapi.yaml): contrato OpenAPI de los endpoints implementados.
-- [`docs/api-pedidos.md`](docs/api-pedidos.md): diseño de seguimiento y gestión de pedidos, aún pendientes.
+- [`docs/api-pedidos.md`](docs/api-pedidos.md): diseño de seguimiento público e idempotencia; pendientes.
 - [`THREAT-MODEL.md`](THREAT-MODEL.md): modelo de amenazas de la API y del front.
 - Bitácoras de trabajo con IA: [`M2`](docs/bitacora-m2.md) · [`M3`](docs/bitacora-m3.md) · [`M4`](docs/bitacora-m4.md) · [`M5`](docs/bitacora-m5.md).

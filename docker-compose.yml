@@ -1,0 +1,32 @@
+# Entorno de desarrollo local: solo PostgreSQL.
+# La API y el front corren con Node (ver README). Esto evita bind-mounts de
+# código y problemas de permisos en Windows/WSL, y deja un único proceso DB
+# alineado con api/.env.example.
+#
+# Uso:
+#   docker compose up -d
+#   docker compose logs -f db
+#   docker compose down            (preserva el volumen)
+#   docker compose down -v         (borra datos)
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: feria-andina-db
+    restart: unless-stopped
+    environment:
+      # Estos valores deben coincidir con api/.env (dev).
+      POSTGRES_USER: feria_andina
+      POSTGRES_PASSWORD: feria_andina_dev
+      POSTGRES_DB: feria_andina
+    ports:
+      - "5432:5432"
+    volumes:
+      - feria_andina_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U feria_andina -d feria_andina"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  feria_andina_pgdata:
+    name: feria_andina_pgdata

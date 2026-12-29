@@ -1,10 +1,155 @@
 openapi: 3.1.0
 info:
   title: Feria Andina API
-  version: 1.3.0
+  version: 1.5.0
+  description: |
+    API de Feria Andina. Autenticación por **cookie de sesión HttpOnly**
+    (`feria_sesion`). Todas las respuestas de error siguen el schema
+    `Error` con un `codigo` estable y un `mensaje` legible.
+servers:
+  - url: http://localhost:3000
+    description: Desarrollo local.
+tags:
+  - name: Autenticación
+    description: Inicio y cierre de sesión por cookie.
+  - name: Productos
+    description: Catálogo de productos por cooperativa.
+  - name: Pedidos
+    description: Creación y gestión de estado de pedidos.
+  - name: Ventas
+    description: Reportes de ventas entregadas (sólo cooperativa).
+security: []
 paths:
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Inicia una sesión para cooperativa o comprador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: Sesión iniciada. La cookie `feria_sesion` viaja en `Set-Cookie`.
+          headers:
+            Set-Cookie:
+              description: Cookie HttpOnly opaca de sesión.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaUsuario'
+        '400':
+          description: Cuerpo de login inválido (LOGIN_INVALIDO, JSON_INVALIDO).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Credenciales inválidas (CREDENCIAL_INVALIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Límite de peticiones excedido (DEMASIADAS_PETICIONES).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      summary: Devuelve el usuario de la sesión actual
+      security:
+        - cookieSesion: []
+      responses:
+        '200':
+          description: Usuario autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaUsuario'
+        '401':
+          description: No hay sesión vigente (SESION_REQUERIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cierra la sesión actual
+      security:
+        - cookieSesion: []
+      responses:
+        '204':
+          description: Sesión cerrada. La cookie se invalida vía `Set-Cookie`.
+          headers:
+            Set-Cookie:
+              description: Cookie `feria_sesion` con `Max-Age=0`.
+              schema:
+                type: string
+  /ventas/productos:
+    get:
+      tags: [Ventas]
+      summary: Lista ventas entregadas agrupadas por producto
+      security:
+        - cookieSesion: []
+      responses:
+        '200':
+          description: Ventas por producto, ordenadas por total descendente.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VentaPorProducto'
+        '401':
+          description: No hay sesión vigente (SESION_REQUERIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: La sesión no es de una cooperativa (PERMISOS_INSUFICIENTES).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /ventas/meses:
+    get:
+      tags: [Ventas]
+      summary: Lista ventas entregadas agrupadas por mes
+      security:
+        - cookieSesion: []
+      responses:
+        '200':
+          description: Ventas por mes, ordenadas de más reciente a más antiguo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VentaPorMes'
+        '401':
+          description: No hay sesión vigente (SESION_REQUERIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: La sesión no es de una cooperativa (PERMISOS_INSUFICIENTES).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /productos:
     get:
+      tags: [Productos]
       summary: Lista los productos de una cooperativa (paginado)
       parameters:
         - name: cooperativaId
@@ -56,8 +201,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    post:
+      tags: [Productos]
+      summary: Crea un producto como cooperativa autenticada
+      security:
+        - cookieSesion: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductoNuevo'
+      responses:
+        '201':
+          description: Producto creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Producto'
+        '400':
+          description: Cuerpo inválido (PRODUCTO_INVALIDO, JSON_INVALIDO).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No hay sesión vigente (SESION_REQUERIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: La sesión no es de una cooperativa (PERMISOS_INSUFICIENTES).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /pedidos:
     post:
+      tags: [Pedidos]
       summary: Crea un pedido para una cooperativa
       requestBody:
         required: true
@@ -102,8 +284,186 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /productos/{id}:
+    put:
+      tags: [Productos]
+      summary: Edita un producto de la cooperativa autenticada
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductoNuevo'
+      responses:
+        '200':
+          description: Producto actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Producto'
+        '400':
+          description: Datos inválidos (PRODUCTO_INVALIDO).
+        '401':
+          description: No hay sesión vigente.
+        '403':
+          description: La sesión no pertenece a una cooperativa.
+        '404':
+          description: Producto inexistente.
+    delete:
+      tags: [Productos]
+      summary: Elimina un producto sin pedidos asociados
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Producto eliminado.
+        '400':
+          description: Identificador inválido.
+        '401':
+          description: No hay sesión vigente.
+        '403':
+          description: La sesión no pertenece a una cooperativa.
+        '404':
+          description: Producto inexistente.
+        '409':
+          description: El producto ya pertenece a pedidos (PRODUCTO_EN_USO).
+  /pedidos/{id}/estado:
+    patch:
+      tags: [Pedidos]
+      summary: Cambia el estado de un pedido desde su cooperativa
+      security:
+        - cookieSesion: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstadoPedido'
+      responses:
+        '200':
+          description: Estado actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+        '400':
+          description: Cuerpo inválido (ESTADO_INVALIDO, JSON_INVALIDO).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No hay sesión vigente (SESION_REQUERIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: El pedido pertenece a otra cooperativa (PERMISOS_INSUFICIENTES).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Pedido inexistente (RUTA_NO_ENCONTRADA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Transición de estado inválida (TRANSICION_INVALIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
+  securitySchemes:
+    cookieSesion:
+      type: apiKey
+      in: cookie
+      name: feria_sesion
+      description: |
+        Cookie de sesión opaca emitida por `POST /auth/login`. `HttpOnly`,
+        `SameSite=Strict` y `Secure` en producción. Vence a las 8 horas.
   schemas:
+    RolUsuario:
+      type: string
+      enum: [cooperativa, comprador]
+    Usuario:
+      type: object
+      required: [id, nombre, email, rol, cooperativaId]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        nombre:
+          type: string
+        email:
+          type: string
+          format: email
+        rol:
+          $ref: '#/components/schemas/RolUsuario'
+        cooperativaId:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Identificador de la cooperativa cuando el rol es `cooperativa`; `null` para compradores.
+    RespuestaUsuario:
+      type: object
+      required: [usuario]
+      properties:
+        usuario:
+          $ref: '#/components/schemas/Usuario'
+    Login:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+    ProductoNuevo:
+      type: object
+      required: [nombre, categoria, precio, stock]
+      properties:
+        nombre:
+          type: string
+          minLength: 2
+        categoria:
+          type: string
+          minLength: 2
+        precio:
+          type: number
+          minimum: 0
+        stock:
+          type: integer
+          minimum: 0
     Producto:
       type: object
       required: [id, nombre, categoria, precio, stock]
@@ -220,6 +580,42 @@ components:
           type: number
           minimum: 0
           description: subtotal + costoEnvio, redondeado a dos decimales.
+    CambioEstadoPedido:
+      type: object
+      required: [estado]
+      properties:
+        estado:
+          type: string
+          enum: [recibido, preparado, entregado, cancelado]
+    VentaPorProducto:
+      type: object
+      required: [productoId, nombre, cantidad, total]
+      properties:
+        productoId:
+          type: integer
+          minimum: 1
+        nombre:
+          type: string
+        cantidad:
+          type: integer
+          minimum: 0
+        total:
+          type: number
+          minimum: 0
+    VentaPorMes:
+      type: object
+      required: [mes, cantidad, total]
+      properties:
+        mes:
+          type: string
+          pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          description: Mes en formato `YYYY-MM`.
+        cantidad:
+          type: integer
+          minimum: 0
+        total:
+          type: number
+          minimum: 0
     Error:
       type: object
       required: [error]
@@ -231,9 +627,12 @@ components:
             codigo:
               type: string
               description: >-
-                Código estable del error. Valores conocidos: QUERY_INVALIDO,
-                PEDIDO_INVALIDO, JSON_INVALIDO, PETICION_INVALIDA,
-                CUERPO_DEMASIADO_GRANDE, SIN_STOCK,
-                DEMASIADAS_PETICIONES, RUTA_NO_ENCONTRADA, ERROR_INTERNO.
+                Código estable del error. Valores conocidos:
+                CREDENCIAL_INVALIDA, LOGIN_INVALIDO, SESION_REQUERIDA,
+                PERMISOS_INSUFICIENTES, QUERY_INVALIDO, PRODUCTO_INVALIDO,
+                PEDIDO_INVALIDO, ESTADO_INVALIDO, TRANSICION_INVALIDA,
+                JSON_INVALIDO, PETICION_INVALIDA, CUERPO_DEMASIADO_GRANDE,
+                SIN_STOCK, DEMASIADAS_PETICIONES, RUTA_NO_ENCONTRADA,
+                ERROR_INTERNO.
             mensaje:
               type: string
