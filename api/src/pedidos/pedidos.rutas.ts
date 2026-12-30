@@ -30,6 +30,7 @@ function validarCuerpo(cuerpo: unknown): { cooperativaId: number; items: ItemPed
     throw new ErrorHttp(400, 'PEDIDO_INVALIDO', 'El cuerpo debe ser un objeto JSON.');
   }
   const cooperativaId = enteroEnRango(cuerpo.cooperativaId, 'cooperativaId', 1, COOPERATIVA_ID_MAXIMO);
+  // "compradorId" ya no viene del body: lo fijamos desde la sesión autenticada.
 
   if (!Array.isArray(cuerpo.items) || cuerpo.items.length === 0) {
     throw new ErrorHttp(400, 'PEDIDO_INVALIDO', '"items" debe ser un arreglo con al menos un elemento.');
@@ -55,10 +56,15 @@ function validarCuerpo(cuerpo: unknown): { cooperativaId: number; items: ItemPed
 export function crearRutasPedidos({ crearPedido }: DependenciasPedidos) {
   const rutas = Router();
 
-  rutas.post('/', async (pedido, respuesta) => {
+  rutas.post('/', requiereRol('comprador'), async (pedido: RequestAutenticado, respuesta) => {
+    const compradorId = pedido.usuario?.id;
+    if (compradorId == null) {
+      // `requiereRol` ya garantiza sesión; esto es una invariante defensiva.
+      throw new ErrorHttp(401, 'SESION_REQUERIDA', 'No hay sesión vigente.');
+    }
     const datos = validarCuerpo(pedido.body);
     try {
-      const creado = await crearPedido(datos);
+      const creado = await crearPedido({ ...datos, compradorId });
       respuesta.status(201).json(creado);
     } catch (error) {
       if (error instanceof SinStock) {

@@ -16,6 +16,11 @@ export interface DependenciasApp extends Partial<DependenciasProductos>, Partial
   /** Permite reemplazar el limitador en los tests que no quieren contar peticiones. */
   limitador?: RequestHandler;
   /**
+   * Middleware que carga la sesión en `pedido.usuario`. En tests se puede
+   * pasar uno que fije un usuario sin pegarle a la base.
+   */
+  cargarSesion?: RequestHandler;
+  /**
    * Valor para `app.set('trust proxy', ...)`. En producción se espera un número
    * de saltos conocido (el de proxys propios); nunca `true`, porque permite
    * falsificar `X-Forwarded-For` y saltear el rate-limiter.
@@ -36,7 +41,7 @@ export function crearApp(dependencias: DependenciasApp = {}) {
   app.use(encabezadosDeSeguridad);
   app.use(dependencias.limitador ?? crearLimitador());
   app.use(express.json({ limit: LIMITE_CUERPO }));
-  app.use(cargarUsuarioSesion);
+  app.use(dependencias.cargarSesion ?? cargarUsuarioSesion);
 
   app.use('/auth', crearRutasAutenticacion(dependencias.esProduccion ?? false));
 

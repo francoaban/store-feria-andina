@@ -13,6 +13,8 @@ export interface LineaPedido extends ItemPedido, Descuento {
 export interface Pedido {
   id: number;
   cooperativaId: number;
+  /** Comprador autenticado que originó el pedido. */
+  compradorId: number;
   lineas: LineaPedido[];
   /** Suma de los totales por línea, antes del envío. */
   subtotal: number;
@@ -41,7 +43,11 @@ export class SinStock extends Error {
 }
 
 export interface DependenciasPedidos {
-  crearPedido: (datos: { cooperativaId: number; items: ItemPedido[] }) => Promise<Pedido>;
+  crearPedido: (datos: {
+    cooperativaId: number;
+    compradorId: number;
+    items: ItemPedido[];
+  }) => Promise<Pedido>;
 }
 
 /** Utilidad compartida para armar una línea a partir de un item y el precio del producto. */

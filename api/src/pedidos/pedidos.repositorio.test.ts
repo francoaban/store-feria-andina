@@ -70,6 +70,7 @@ describe('crearPedido · camino feliz', () => {
 
     const pedido = await crearPedido({
       cooperativaId: 1,
+      compradorId: 42,
       items: [{ productoId: 10, cantidad: 10 }],
     });
 
@@ -103,7 +104,7 @@ describe('crearPedido · camino feliz', () => {
     // El INSERT INTO pedidos persiste total y costo_envio con placeholders.
     const insertPedido = falso.llamadas.find((l) => l.sql.trim().startsWith('INSERT INTO pedidos'));
     assert.ok(insertPedido, 'se emitió el INSERT INTO pedidos');
-    assert.deepEqual(insertPedido.valores, [1, 9750, 5000]); // cooperativaId, total, costoEnvio
+    assert.deepEqual(insertPedido.valores, [1, 42, 9750, 5000]); // cooperativaId, compradorId, total, costoEnvio
 
     assert.equal(falso.liberado, true);
   });
@@ -120,6 +121,7 @@ describe('crearPedido · camino feliz', () => {
 
     const pedido = await crearPedido({
       cooperativaId: 1,
+      compradorId: 42,
       items: [
         { productoId: 10, cantidad: 4 },
         { productoId: 10, cantidad: 6 },
@@ -150,7 +152,7 @@ describe('crearPedido · stock insuficiente', () => {
     conectar(contexto, falso.client);
 
     await assert.rejects(
-      () => crearPedido({ cooperativaId: 1, items: [{ productoId: 10, cantidad: 5 }] }),
+      () => crearPedido({ cooperativaId: 1, compradorId: 42, items: [{ productoId: 10, cantidad: 5 }] }),
       (error: unknown) => {
         assert.ok(error instanceof SinStock);
         assert.equal(error.productoId, 10);
@@ -177,7 +179,7 @@ describe('crearPedido · stock insuficiente', () => {
     conectar(contexto, falso.client);
 
     await assert.rejects(
-      () => crearPedido({ cooperativaId: 1, items: [{ productoId: 999, cantidad: 1 }] }),
+      () => crearPedido({ cooperativaId: 1, compradorId: 42, items: [{ productoId: 999, cantidad: 1 }] }),
       (error: unknown) => {
         assert.ok(error instanceof SinStock);
         assert.equal(error.productoId, 999);
@@ -209,7 +211,7 @@ describe('crearPedido · errores inesperados', () => {
     conectar(contexto, client);
 
     await assert.rejects(
-      () => crearPedido({ cooperativaId: 1, items: [{ productoId: 1, cantidad: 1 }] }),
+      () => crearPedido({ cooperativaId: 1, compradorId: 42, items: [{ productoId: 1, cantidad: 1 }] }),
       /falló la base/,
     );
     assert.equal(rollbackLlamado, true);

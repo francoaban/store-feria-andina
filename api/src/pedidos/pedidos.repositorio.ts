@@ -78,9 +78,10 @@ function filaBloqueadaDe(
  */
 export async function crearPedido(datos: {
   cooperativaId: number;
+  compradorId: number;
   items: ItemPedido[];
 }): Promise<Pedido> {
-  const { cooperativaId, items } = datos;
+  const { cooperativaId, compradorId, items } = datos;
   const pedidoPorProducto = consolidarPorProducto(items);
   const idsOrdenados = [...pedidoPorProducto.keys()].sort((a, b) => a - b);
 
@@ -122,10 +123,10 @@ export async function crearPedido(datos: {
     const total = redondearMonto(subtotal + envio.costo);
 
     const { rows: filasPedido } = await cliente.query<{ id: number }>(
-      `INSERT INTO pedidos (cooperativa_id, total, costo_envio)
-       VALUES ($1, $2, $3)
+      `INSERT INTO pedidos (cooperativa_id, comprador_id, total, costo_envio)
+       VALUES ($1, $2, $3, $4)
        RETURNING id`,
-      [cooperativaId, total, envio.costo],
+      [cooperativaId, compradorId, total, envio.costo],
     );
     const pedidoId = filasPedido[0].id;
 
@@ -149,7 +150,15 @@ export async function crearPedido(datos: {
     }
 
     await cliente.query('COMMIT');
-    return { id: pedidoId, cooperativaId, lineas, subtotal, costoEnvio: envio.costo, total };
+    return {
+      id: pedidoId,
+      cooperativaId,
+      compradorId,
+      lineas,
+      subtotal,
+      costoEnvio: envio.costo,
+      total,
+    };
   } catch (error) {
     // Un ROLLBACK que falle no debe tapar el error real (por ejemplo un `SinStock`).
     await cliente.query('ROLLBACK').catch(() => {});

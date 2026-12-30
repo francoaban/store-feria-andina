@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Feria Andina API
-  version: 1.3.0
+  version: 1.3.1
 paths:
   /productos:
     get:
@@ -58,7 +58,10 @@ paths:
                 $ref: '#/components/schemas/Error'
   /pedidos:
     post:
-      summary: Crea un pedido para una cooperativa
+      summary: Crea un pedido como comprador autenticado
+      description: |
+        Requiere una sesión de rol `comprador`. El `compradorId` del pedido
+        se toma de la sesión; el body sólo lleva `cooperativaId` e `items`.
       requestBody:
         required: true
         content:
@@ -74,6 +77,18 @@ paths:
                 $ref: '#/components/schemas/Pedido'
         '400':
           description: Cuerpo o campos inválidos (PEDIDO_INVALIDO, JSON_INVALIDO, PETICION_INVALIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Falta sesión (NO_AUTENTICADO).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: La sesión no tiene rol comprador (PERMISOS_INSUFICIENTES).
           content:
             application/json:
               schema:
@@ -196,7 +211,7 @@ components:
           description: Porcentaje de descuento aplicado por tramo de cantidad.
     Pedido:
       type: object
-      required: [id, cooperativaId, lineas, subtotal, costoEnvio, total]
+      required: [id, cooperativaId, compradorId, lineas, subtotal, costoEnvio, total]
       properties:
         id:
           type: integer
@@ -204,6 +219,10 @@ components:
         cooperativaId:
           type: integer
           minimum: 1
+        compradorId:
+          type: integer
+          minimum: 1
+          description: Usuario comprador autenticado al crear el pedido.
         lineas:
           type: array
           items:
