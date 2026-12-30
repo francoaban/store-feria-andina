@@ -51,11 +51,20 @@ describe('crearPedido · integración con PostgreSQL real', async () => {
     pool = poolDeLaApp;
 
     const migracionesAplicadas = await migrar(MIGRATIONS);
-    assert.deepEqual(migracionesAplicadas, [
-      '0001_init.sql',
-      '0003_envio.sql',
-      '0004_compras_y_reservas.sql',
-    ]);
+    // La lista crece con cada nueva migración; el test sólo necesita
+    // confirmar que las de este dominio ya corrieron.
+    assert.ok(
+      migracionesAplicadas.includes('0001_init.sql'),
+      `Falta 0001_init.sql en las migraciones aplicadas: ${migracionesAplicadas.join(', ')}`,
+    );
+    assert.ok(
+      migracionesAplicadas.includes('0003_envio.sql'),
+      `Falta 0003_envio.sql en las migraciones aplicadas: ${migracionesAplicadas.join(', ')}`,
+    );
+    assert.ok(
+      migracionesAplicadas.includes('0004_compras_y_reservas.sql'),
+      `Falta 0004_compras_y_reservas.sql en las migraciones aplicadas: ${migracionesAplicadas.join(', ')}`,
+    );
 
     await pool.query(
       `INSERT INTO productos (id, nombre, categoria, precio, stock, cooperativa_id) VALUES
