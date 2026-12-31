@@ -2,6 +2,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useState } from 'react';
 import { Precio } from '../catalogo/Precio';
 import type { Despacho } from '../store';
+import type { UsuarioSesion } from '../autenticacion/InicioSesion';
 import {
   cantidadAumentada,
   cantidadDisminuida,
@@ -12,13 +13,22 @@ import {
   seleccionarTotal,
 } from './carritoSlice';
 
-export function Carrito() {
+interface PropsCarrito {
+  /** Usuario de sesión. `null` o `undefined` = sin sesión. */
+  usuario?: UsuarioSesion | null;
+  /** Cooperativa a la que se le dirige el pedido. */
+  cooperativaId: number;
+}
+
+export function Carrito({ usuario, cooperativaId }: PropsCarrito) {
   const [confirmacion, setConfirmacion] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const lineas = useSelector(seleccionarLineas);
   const cantidadArticulos = useSelector(seleccionarCantidadArticulos);
   const total = useSelector(seleccionarTotal);
   const despachar = useDispatch<Despacho>();
+
+  const puedeConfirmar = usuario?.rol === 'comprador';
 
   async function confirmarPedido() {
     setConfirmacion('');
@@ -29,20 +39,28 @@ export function Carrito() {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          cooperativaId: 1,
+          cooperativaId,
           items: lineas.map((linea) => ({
             productoId: linea.productoId,
             cantidad: linea.cantidad,
           })),
         }),
       });
-      const cuerpo = await respuesta.json() as { error?: { mensaje: string }; id?: number };
+      const cuerpo = (await respuesta.json().catch(() => null)) as
+        | { error?: { codigo?: string; mensaje: string }; id?: number }
+        | null;
       if (!respuesta.ok) {
-        setConfirmacion(cuerpo.error?.mensaje ?? 'No pudimos confirmar el pedido.');
+        // 401 y 403 son los dos modos en que la API rechaza al que no es comprador:
+        // ofrecemos un mensaje accionable en vez del genérico del backend.
+        if (respuesta.status === 401 || respuesta.status === 403) {
+          setConfirmacion('Tu sesión no es válida. Iniciá sesión como comprador para confirmar el pedido.');
+          return;
+        }
+        setConfirmacion(cuerpo?.error?.mensaje ?? 'No pudimos confirmar el pedido.');
         return;
       }
       despachar(carritoVaciado());
-      setConfirmacion(`Pedido ${cuerpo.id} confirmado.`);
+      setConfirmacion(`Pedido ${cuerpo?.id ?? ''} confirmado.`);
     } catch {
       setConfirmacion('No pudimos confirmar el pedido.');
     } finally {
@@ -111,10 +129,15 @@ export function Carrito() {
 
       {lineas.length > 0 && (
         <>
+          {!puedeConfirmar && (
+            <p className="carrito__aviso-sesion" role="status">
+              Iniciá sesión como comprador para confirmar tu pedido.
+            </p>
+          )}
           <button
             type="button"
             className="boton-principal"
-            disabled={confirmando}
+            disabled={confirmando || !puedeConfirmar}
             onClick={() => void confirmarPedido()}
           >
             {confirmando ? 'Confirmando…' : 'Confirmar pedido'}

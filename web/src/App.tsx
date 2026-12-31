@@ -37,7 +37,7 @@ export function App() {
             <Catalogo cooperativaId={COOPERATIVA_POR_DEFECTO} />
             <Paginador cooperativaId={COOPERATIVA_POR_DEFECTO} />
           </section>
-          <Carrito />
+          <Carrito usuario={usuario} cooperativaId={COOPERATIVA_POR_DEFECTO} />
         </div>
       </main>
       <PiePagina />
