@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import pg from 'pg';
+import type pg from 'pg';
 import { migrar } from '../src/migrador.ts';
 import { crearPedido } from '../src/pedidos/pedidos.repositorio.ts';
 import { SinStock } from '../src/pedidos/pedidos.dominio.ts';

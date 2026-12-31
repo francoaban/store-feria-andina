@@ -5,10 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crearStore, type EstadoRaiz } from '../store';
 import { Paginador } from './Paginador';
 
-function respuesta(cuerpo: unknown, ok = true, status = 200): Response {
-  return { ok, status, json: async () => cuerpo } as unknown as Response;
-}
-
 function estadoCon(pagina: number, porPagina: number, total: number): EstadoRaiz {
   return {
     catalogo: { productos: [], estado: 'listo', pagina, porPagina, total },
