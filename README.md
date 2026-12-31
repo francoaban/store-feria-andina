@@ -32,6 +32,7 @@ Las migraciones viven en [`api/migrations/`](api/migrations/) como archivos `NNN
 | `npm run dev:api`   | Levanta la API en modo desarrollo (requiere `api/.env`) |
 | `npm run build`     | Compila el front end                        |
 | `npm test`          | Corre los tests (Vitest en `web`, `node --test` en `api`) |
+| `npm run test:cobertura` | Corre tests con cobertura y gate de umbrales (CI lo usa) |
 | `npm --prefix api run test:integration` | Levanta un Postgres real en Docker (Testcontainers) y corre los tests de integración |
 | `npm --prefix api run migrate` | Aplica las migraciones pendientes contra la base configurada |
 | `npm run typecheck` | Verifica los tipos de `web` y `api`         |

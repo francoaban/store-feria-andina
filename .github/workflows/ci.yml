@@ -53,6 +53,20 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  cobertura:
+    name: Cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Falla si la cobertura cae de los umbrales fijados (web: vite.config.ts /
+      # api: flags --test-coverage-* en el script).
+      - run: npm run test:cobertura
+
   build:
     name: Build
     runs-on: ubuntu-latest

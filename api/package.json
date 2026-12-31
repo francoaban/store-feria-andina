@@ -8,6 +8,7 @@
     "migrate": "node --env-file=.env src/migrador.cli.ts",
     "seed:demo": "node --env-file=.env scripts/sembrar_usuarios_demo.ts",
     "test": "node --test \"src/**/*.test.ts\"",
+    "test:cobertura": "node --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"src/**/*.test.ts\" --test-coverage-lines=70 --test-coverage-functions=65 --test-coverage-branches=85 --test \"src/**/*.test.ts\"",
     "test:integration": "node --test \"test-integracion/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },

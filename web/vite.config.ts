@@ -16,8 +16,21 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/pruebas/**'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/pruebas/**',
+        'src/main.tsx',
+        'src/vite-env.d.ts',
+      ],
       reporter: ['text', 'html'],
+      // Umbrales mínimos: si bajan, el CI falla. Subir el piso cuando se
+      // cubran AdminProductos y PanelVentas (ver docs/architecture/08-roadmap).
+      thresholds: {
+        lines: 65,
+        statements: 65,
+        functions: 65,
+        branches: 65,
+      },
     },
   },
 });

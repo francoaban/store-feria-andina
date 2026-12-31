@@ -17,7 +17,7 @@
     "dev:api": "npm run dev -w api",
     "build": "npm run build -w web",
     "test": "npm run test --workspaces --if-present",
-    "test:cobertura": "npm run test:cobertura -w web",
+    "test:cobertura": "npm run test:cobertura --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint ."
   },
