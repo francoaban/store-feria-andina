@@ -8,6 +8,7 @@ import { crearRutasProductos, type DependenciasProductos } from './productos/pro
 import { encabezadosDeSeguridad } from './seguridad.ts';
 import { crearRutasAutenticacion } from './autenticacion/autenticacion.rutas.ts';
 import { cargarUsuarioSesion } from './autenticacion/autenticacion.ts';
+import type { ControladorIntentos } from './autenticacion/intentos-login.ts';
 import { crearRutasVentas } from './ventas/ventas.rutas.ts';
 
 export const LIMITE_CUERPO = '100kb';
@@ -27,6 +28,8 @@ export interface DependenciasApp extends Partial<DependenciasProductos>, Partial
    */
   confiarEnProxy?: number | string | false;
   esProduccion?: boolean;
+  /** Controlador de bloqueo progresivo de /auth/login; los tests lo mockean con un reloj. */
+  controladorIntentos?: ControladorIntentos;
 }
 
 /** Arma la aplicación sin abrir el puerto, así se puede probar con `app.listen(0)`. */
@@ -43,7 +46,13 @@ export function crearApp(dependencias: DependenciasApp = {}) {
   app.use(express.json({ limit: LIMITE_CUERPO }));
   app.use(dependencias.cargarSesion ?? cargarUsuarioSesion);
 
-  app.use('/auth', crearRutasAutenticacion(dependencias.esProduccion ?? false));
+  app.use(
+    '/auth',
+    crearRutasAutenticacion(
+      dependencias.esProduccion ?? false,
+      dependencias.controladorIntentos ? { controladorIntentos: dependencias.controladorIntentos } : undefined,
+    ),
+  );
 
   app.use(
     '/productos',

@@ -253,6 +253,7 @@ components:
                 Código estable del error. Valores conocidos: QUERY_INVALIDO,
                 PEDIDO_INVALIDO, JSON_INVALIDO, PETICION_INVALIDA,
                 CUERPO_DEMASIADO_GRANDE, SIN_STOCK,
-                DEMASIADAS_PETICIONES, RUTA_NO_ENCONTRADA, ERROR_INTERNO.
+                DEMASIADAS_PETICIONES, DEMASIADOS_INTENTOS,
+                RUTA_NO_ENCONTRADA, ERROR_INTERNO.
             mensaje:
               type: string
