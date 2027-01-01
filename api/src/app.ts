@@ -1,4 +1,5 @@
 import express, { type RequestHandler } from 'express';
+import { correlacionarPedido } from './correlacion.ts';
 import { manejarErrores, manejarRutaInexistente } from './errores.ts';
 import { crearLimitador } from './limitador.ts';
 import { crearPedido as crearPedidoEnLaBase } from './pedidos/pedidos.repositorio.ts';
@@ -41,6 +42,9 @@ export function crearApp(dependencias: DependenciasApp = {}) {
   }
 
   app.disable('x-powered-by');
+  // Primero: correlación. Todo lo que venga después (logs, errores, rate
+  // limiter) se ejecuta dentro del contexto con requestId.
+  app.use(correlacionarPedido);
   app.use(encabezadosDeSeguridad);
   app.use(dependencias.limitador ?? crearLimitador());
   app.use(express.json({ limit: LIMITE_CUERPO }));
