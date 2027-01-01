@@ -4,6 +4,7 @@ import { SinStock, type DependenciasPedidos, type ItemPedido } from './pedidos.d
 import { cambiarEstadoPedido, type EstadoPedido } from './pedidos.repositorio.ts';
 import { requiereRol } from '../autenticacion/autenticacion.ts';
 import type { RequestAutenticado } from '../autenticacion/autenticacion.dominio.ts';
+import { registrarEvento } from '../auditoria.ts';
 
 const COOPERATIVA_ID_MAXIMO = 2_147_483_647;
 const PRODUCTO_ID_MAXIMO = 2_147_483_647;
@@ -65,6 +66,12 @@ export function crearRutasPedidos({ crearPedido }: DependenciasPedidos) {
     const datos = validarCuerpo(pedido.body);
     try {
       const creado = await crearPedido({ ...datos, compradorId });
+      await registrarEvento(pedido, {
+        accion: 'pedido.crear',
+        entidad: 'pedido',
+        entidadId: creado.id,
+        detalle: { total: creado.total, itemsCantidad: datos.items.length },
+      });
       respuesta.status(201).json(creado);
     } catch (error) {
       if (error instanceof SinStock) {
@@ -95,6 +102,12 @@ export function crearRutasPedidos({ crearPedido }: DependenciasPedidos) {
         pedido.usuario.cooperativaId,
         estado as EstadoPedido,
       );
+      await registrarEvento(pedido, {
+        accion: 'pedido.cambiarEstado',
+        entidad: 'pedido',
+        entidadId: id,
+        detalle: { nuevoEstado: estado },
+      });
       respuesta.json(cambiado);
     } catch (error) {
       if (error instanceof Error && error.message === 'PEDIDO_NO_ENCONTRADO') {

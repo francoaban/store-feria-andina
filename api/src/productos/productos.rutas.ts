@@ -11,6 +11,7 @@ import {
 } from './productos.repositorio.ts';
 import { requiereRol } from '../autenticacion/autenticacion.ts';
 import type { RequestAutenticado } from '../autenticacion/autenticacion.dominio.ts';
+import { registrarEvento } from '../auditoria.ts';
 
 export interface DependenciasProductos {
   listarProductos: (consulta: ConsultaProductos) => Promise<PaginaProductos>;
@@ -93,7 +94,14 @@ export function crearRutasProductos(
   }
 
   rutas.post('/', requiereRol('cooperativa'), async (pedido: RequestAutenticado, respuesta) => {
-    const creado = await crearProducto(cooperativaDelUsuario(pedido), validarProducto(pedido.body));
+    const datos = validarProducto(pedido.body);
+    const creado = await crearProducto(cooperativaDelUsuario(pedido), datos);
+    await registrarEvento(pedido, {
+      accion: 'producto.crear',
+      entidad: 'producto',
+      entidadId: creado.id,
+      detalle: { nombre: datos.nombre, precio: datos.precio, stock: datos.stock },
+    });
     respuesta.status(201).json(creado);
   });
 
@@ -102,14 +110,17 @@ export function crearRutasProductos(
     if (typeof idTexto !== 'string' || !/^[0-9]+$/.test(idTexto)) {
       throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"id" debe ser un entero positivo.');
     }
-    const actualizado = await actualizarProducto(
-      cooperativaDelUsuario(pedido),
-      Number(idTexto),
-      validarProducto(pedido.body),
-    );
+    const datos = validarProducto(pedido.body);
+    const actualizado = await actualizarProducto(cooperativaDelUsuario(pedido), Number(idTexto), datos);
     if (!actualizado) {
       throw new ErrorHttp(404, 'PRODUCTO_NO_ENCONTRADO', 'No existe el producto solicitado.');
     }
+    await registrarEvento(pedido, {
+      accion: 'producto.editar',
+      entidad: 'producto',
+      entidadId: actualizado.id,
+      detalle: { nombre: datos.nombre, precio: datos.precio, stock: datos.stock },
+    });
     respuesta.json(actualizado);
   });
 
@@ -118,13 +129,15 @@ export function crearRutasProductos(
     if (typeof idTexto !== 'string' || !/^[0-9]+$/.test(idTexto)) {
       throw new ErrorHttp(400, 'PRODUCTO_INVALIDO', '"id" debe ser un entero positivo.');
     }
-    const resultado = await eliminarProducto(cooperativaDelUsuario(pedido), Number(idTexto));
+    const id = Number(idTexto);
+    const resultado = await eliminarProducto(cooperativaDelUsuario(pedido), id);
     if (resultado === 'no_encontrado') {
       throw new ErrorHttp(404, 'PRODUCTO_NO_ENCONTRADO', 'No existe el producto solicitado.');
     }
     if (resultado === 'en_uso') {
       throw new ErrorHttp(409, 'PRODUCTO_EN_USO', 'El producto ya fue incluido en pedidos y no puede eliminarse.');
     }
+    await registrarEvento(pedido, { accion: 'producto.eliminar', entidad: 'producto', entidadId: id });
     respuesta.status(204).send();
   });
 
