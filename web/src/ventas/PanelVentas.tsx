@@ -18,31 +18,42 @@ interface PropsPanelVentas {
   usuario: UsuarioSesion | null;
 }
 
+interface DatosVentas {
+  productos: VentaPorProducto[];
+  meses: VentaPorMes[];
+}
+
 export function PanelVentas({ usuario }: PropsPanelVentas) {
-  const [productos, setProductos] = useState<VentaPorProducto[]>([]);
-  const [meses, setMeses] = useState<VentaPorMes[]>([]);
-  const [visible, setVisible] = useState(false);
+  const [datos, setDatos] = useState<DatosVentas | null>(null);
+  const esCooperativa = usuario?.rol === 'cooperativa';
 
   useEffect(() => {
-    if (usuario?.rol !== 'cooperativa') {
-      setVisible(false);
-      return;
-    }
-    void Promise.all([
-      fetch('/api/ventas/productos', { credentials: 'include' }),
-      fetch('/api/ventas/meses', { credentials: 'include' }),
-    ]).then(async ([porProducto, porMes]) => {
-      if (!porProducto.ok || !porMes.ok) {
-        setVisible(false);
-        return;
+    if (!esCooperativa) return;
+    let vigente = true;
+    void (async () => {
+      try {
+        const [porProducto, porMes] = await Promise.all([
+          fetch('/api/ventas/productos', { credentials: 'include' }),
+          fetch('/api/ventas/meses', { credentials: 'include' }),
+        ]);
+        if (!vigente) return;
+        if (!porProducto.ok || !porMes.ok) {
+          setDatos(null);
+          return;
+        }
+        const productos = await porProducto.json() as VentaPorProducto[];
+        const meses = await porMes.json() as VentaPorMes[];
+        if (!vigente) return;
+        setDatos({ productos, meses });
+      } catch {
+        if (vigente) setDatos(null);
       }
-      setProductos(await porProducto.json() as VentaPorProducto[]);
-      setMeses(await porMes.json() as VentaPorMes[]);
-      setVisible(true);
-    }).catch(() => setVisible(false));
-  }, [usuario]);
+    })();
+    return () => { vigente = false; };
+  }, [esCooperativa]);
 
-  if (!visible) return null;
+  if (!esCooperativa || !datos) return null;
+  const { productos, meses } = datos;
 
   return (
     <section aria-labelledby="titulo-ventas">

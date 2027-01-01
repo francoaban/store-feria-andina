@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Producto } from '../types';
 
 interface PropsAdminProductos {
@@ -25,22 +25,44 @@ export function AdminProductos({ cooperativaId }: PropsAdminProductos) {
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [mensaje, setMensaje] = useState('');
 
-  async function cargar() {
+  const pedirProductos = useCallback(async (signal?: AbortSignal) => {
     const respuesta = await fetch(
       `/api/productos?cooperativaId=${cooperativaId}&pagina=1&porPagina=100`,
-      { credentials: 'include' },
+      { credentials: 'include', signal },
     );
-    if (!respuesta.ok) {
+    if (!respuesta.ok) return { ok: false as const };
+    const pagina = await respuesta.json() as { items: Producto[] };
+    return { ok: true as const, items: pagina.items };
+  }, [cooperativaId]);
+
+  const cargar = useCallback(async () => {
+    const resultado = await pedirProductos();
+    if (!resultado.ok) {
       setMensaje('No pudimos cargar los productos.');
       return;
     }
-    const pagina = await respuesta.json() as { items: Producto[] };
-    setProductos(pagina.items);
-  }
+    setProductos(resultado.items);
+  }, [pedirProductos]);
 
   useEffect(() => {
-    void cargar();
-  }, [cooperativaId]);
+    const controlador = new AbortController();
+    void (async () => {
+      try {
+        const resultado = await pedirProductos(controlador.signal);
+        if (controlador.signal.aborted) return;
+        if (!resultado.ok) {
+          setMensaje('No pudimos cargar los productos.');
+          return;
+        }
+        setProductos(resultado.items);
+      } catch (error) {
+        if ((error as { name?: string }).name !== 'AbortError') {
+          setMensaje('No pudimos cargar los productos.');
+        }
+      }
+    })();
+    return () => controlador.abort();
+  }, [pedirProductos]);
 
   function editar(producto: Producto) {
     setEditandoId(producto.id);
