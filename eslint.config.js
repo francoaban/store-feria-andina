@@ -24,16 +24,36 @@ export default defineConfig([
     files: ['scripts/**/*.mjs', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
-  // TypeScript del backend (api): entorno node, globals node.
+  // TypeScript del backend (api): entorno node, globals node, type-aware.
   {
     files: ['api/**/*.ts'],
     extends: [tseslint.configs.recommended],
     languageOptions: {
       globals: globals.node,
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+      // Atrapa promesas a la deriva (rechazo silencioso, shutdowns rotos).
+      // `node:test` devuelve promesas que el runner espera: las permitimos.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          allowForKnownSafeCalls: [
+            { from: 'package', name: 'test', package: 'node:test' },
+            { from: 'package', name: 'describe', package: 'node:test' },
+            { from: 'package', name: 'it', package: 'node:test' },
+            { from: 'package', name: 'before', package: 'node:test' },
+            { from: 'package', name: 'after', package: 'node:test' },
+            { from: 'package', name: 'beforeEach', package: 'node:test' },
+            { from: 'package', name: 'afterEach', package: 'node:test' },
+          ],
+        },
+      ],
       // Variables sin usar: permitir el prefijo _ para "a propósito sin usar".
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -41,17 +61,36 @@ export default defineConfig([
       ],
     },
   },
-  // TypeScript del frontend (web): entorno browser + JSX.
+  // TypeScript del frontend (web): entorno browser + JSX, type-aware.
   {
     files: ['web/**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommended, reactHooks.configs.flat.recommended],
     languageOptions: {
       globals: globals.browser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
+      parserOptions: {
+        ecmaFeatures: { jsx: true },
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+      // Vitest envuelve test/describe/it: no son floating promises.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          allowForKnownSafeCalls: [
+            { from: 'package', name: 'test', package: 'vitest' },
+            { from: 'package', name: 'describe', package: 'vitest' },
+            { from: 'package', name: 'it', package: 'vitest' },
+            { from: 'package', name: 'beforeAll', package: 'vitest' },
+            { from: 'package', name: 'afterAll', package: 'vitest' },
+            { from: 'package', name: 'beforeEach', package: 'vitest' },
+            { from: 'package', name: 'afterEach', package: 'vitest' },
+          ],
+        },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },

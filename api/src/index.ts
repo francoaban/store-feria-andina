@@ -11,7 +11,13 @@ const servidor = crearApp({ confiarEnProxy, esProduccion }).listen(puerto, () =>
 function cerrar(senal: string) {
   registrar('info', `Recibí ${senal}, cerrando la API`);
   servidor.close(() => {
-    pool.end().finally(() => process.exit(0));
+    pool.end().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        registrar('error', `Error cerrando el pool: ${String(error)}`);
+        process.exit(1);
+      },
+    );
   });
 }
 
